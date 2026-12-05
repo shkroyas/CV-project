@@ -9,3 +9,4 @@ mobile/build/
 mobile/.dart_tool/
 mobile/android/.gradle/
 *.keystore
+.venv/

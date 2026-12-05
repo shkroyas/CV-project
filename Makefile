@@ -2,13 +2,26 @@
 DENOM ?= rs1000
 SRC   ?=
 IMGSZ ?= 640
-PY    ?= python3
+PY    ?= $(if $(wildcard .venv/bin/python),$(CURDIR)/.venv/bin/python,python3)
+
+# Laptop settings: .env (git-ignored, see .env.example) is loaded automatically.
+# A filled value in .env wins; a blank one falls back to the shell; still blank -> not exported.
+ENV_VARS := HF_TOKEN WANDB_API_KEY WANDB_ENTITY NEPALINOTE_WORK
+$(foreach v,$(ENV_VARS),$(eval _shell_$(v) := $$(value $(v))))
+-include .env
+$(foreach v,$(ENV_VARS),$(if $(strip $($(v))),,$(eval $(v) := $$(_shell_$(v)))))
+$(foreach v,$(ENV_VARS),$(if $(strip $($(v))),$(eval export $(v)),$(eval unexport $(v))))
 SRCARG = $(if $(SRC),--src $(SRC),)
 
-.PHONY: save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+.PHONY: env save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
 
 help:            ## list targets
-	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
+	@grep -E '^[a-z0-9-]+:.*##' $(firstword $(MAKEFILE_LIST)) | sed 's/:.*##/\t/'
+
+env:             ## show python, work dir and which secrets are set (values hidden)
+	@echo "PY: $(PY)"
+	@echo "NEPALINOTE_WORK: $(if $(strip $(NEPALINOTE_WORK)),$(NEPALINOTE_WORK),(unset: pipeline uses work/))"
+	@$(foreach v,HF_TOKEN WANDB_API_KEY WANDB_ENTITY,echo "$(v): $(if $(strip $($(v))),set,missing)";)
 
 install:         ## python deps (Colab / laptop)
 	$(PY) -m pip install -r requirements.txt
@@ -39,6 +52,7 @@ export-int8:     ## 7b int8 TFLite (faster on older phones)
 	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --format tflite --int8
 
 test:            ## pipeline tests (no GPU / internet needed)
+	$(PY) tests/test_make_env.py
 	$(PY) tests/test_pipeline_synthetic.py
 
 app-get:         ## Flutter deps

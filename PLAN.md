@@ -19,7 +19,8 @@ shared Google Drive folder `notecheck_work` for data and runs · Weights & Biase
       Install *Google Drive for desktop* on both laptops so the folder is local for VIA annotation.
 - [ ] **Both** accept the dataset terms on huggingface.co/datasets/rockerritesh/NepaliNote; create a read token.
 - [ ] **A** applies for the free **W&B academic plan** with a university email, creates team, invites **B**.
-      Both: put `HF_TOKEN`, `WANDB_API_KEY`, `WANDB_ENTITY` in Colab → Secrets.
+      Both: put `HF_TOKEN`, `WANDB_API_KEY`, `WANDB_ENTITY` and `GH_TOKEN` (GitHub, read-only on the repo) in
+      Colab → Secrets; on the laptop, `cp .env.example .env` and fill in the same (no `GH_TOKEN` needed).
       In W&B → Settings → Alerts, turn on email (and Slack if you use it) — you get a message when a
       training run finishes or crashes.
 - [ ] **Both** install Claude Code, clone the repo, run `/setup` then `/sync`.
