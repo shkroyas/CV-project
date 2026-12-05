@@ -20,6 +20,12 @@ make help        # all steps
 make test        # pipeline self-test, no GPU needed
 ```
 
+**Where things run.** Training, evaluation and export run on Colab Pro (L4) via
+[`notebooks/NoteCheck_Colab.ipynb`](notebooks/NoteCheck_Colab.ipynb); its first cell checks the GPU and the Secrets
+`HF_TOKEN`, `WANDB_API_KEY`, `WANDB_ENTITY`, `GH_TOKEN`. Tests, VIA annotation and the app run on the laptop:
+`python3 -m venv .venv && .venv/bin/pip install -r requirements.txt`, then `cp .env.example .env` and fill it in.
+`make` uses `.venv` and loads `.env` by itself; `make env` shows what it picked up (secrets as set/missing only).
+
 Claude Code commands: `/setup`, `/sync`, `/check-annotations`, `/results-report`, `/speed-check`, `/add-denomination`.
 
 Dataset credit: NepaliNote (CC BY 4.0), Giri, Regmi, Yadav, Basnet, KC & Bhandari (2024).

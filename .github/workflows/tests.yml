@@ -8,6 +8,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
       - run: pip install opencv-python-headless numpy
+      - run: python tests/test_make_env.py
       - run: python tests/test_pipeline_synthetic.py
   app:
     runs-on: ubuntu-latest
