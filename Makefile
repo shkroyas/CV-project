@@ -1,0 +1,57 @@
+# One command per stage. Other notes: DENOM=rs500 SRC=/path make prepare …
+DENOM ?= rs1000
+SRC   ?=
+IMGSZ ?= 640
+PY    ?= python3
+SRCARG = $(if $(SRC),--src $(SRC),)
+
+.PHONY: save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+
+help:            ## list targets
+	@grep -E '^[a-z0-9-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/'
+
+install:         ## python deps (Colab / laptop)
+	$(PY) -m pip install -r requirements.txt
+
+prepare:         ## 1 download + inventory + split
+	cd pipeline && $(PY) s01_prepare.py --denom $(DENOM) $(SRCARG)
+crop:            ## 2 Algorithm 1 auto-crop
+	cd pipeline && $(PY) s02_autocrop.py --denom $(DENOM)
+annotate-init:   ## 3a pick reference notes + VIA project
+	cd pipeline && $(PY) s03_annotate.py init --denom $(DENOM)
+propagate:       ## 3b propagate polygons to all notes
+	cd pipeline && $(PY) s03_annotate.py propagate --denom $(DENOM)
+dataset:         ## 4 VIA -> YOLO-seg datasets (front/back)
+	cd pipeline && $(PY) s04_build_yolo.py --denom $(DENOM)
+data: prepare crop annotate-init  ## steps 1-3a in one go
+
+train:           ## 5 YOLOv8n-seg front + back (GPU; logs to W&B if logged in)
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ)
+baselines:       ## 5b YOLOv5 (paper baseline) + YOLO11 comparison
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --arch yolov5nu.pt && $(PY) s05_train.py --denom $(DENOM) --arch yolo11n-seg.pt
+eval:            ## 6 metrics + note verdicts (+ chi-square if YOLOv5 baseline exists) -> W&B
+	cd pipeline && $(PY) s06_evaluate.py --denom $(DENOM) --wandb $(if $(BASELINE),--compare $(DENOM)_back_yolov8n-seg $(DENOM)_back_yolov5nu,)
+figures:         ## result images for slides
+	cd pipeline && $(PY) s08_visualize.py --denom $(DENOM)
+export:          ## 7 LiteRT model -> mobile/assets/models + models.json
+	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ)
+export-int8:     ## 7b int8 TFLite (faster on older phones)
+	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --format tflite --int8
+
+test:            ## pipeline tests (no GPU / internet needed)
+	$(PY) tests/test_pipeline_synthetic.py
+
+app-get:         ## Flutter deps
+	cd mobile && flutter pub get
+app-run:         ## run on a USB-connected phone (release mode = real speed)
+	cd mobile && flutter run --release
+app-apk:         ## build an installable APK
+	cd mobile && flutter build apk --release && echo "-> mobile/build/app/outputs/flutter-apk/app-release.apk"
+
+save-annotations:  ## copy VIA annotation JSONs from Drive into git (annotations/)
+	@for s in front back; do mkdir -p annotations/$(DENOM)/$$s; \
+	  for f in reference_annotated.json review_done.json; do \
+	    src="$${NEPALINOTE_WORK:-work}/$(DENOM)/annotate/$$s/$$f"; [ -f "$$src" ] && cp "$$src" annotations/$(DENOM)/$$s/ && echo "saved $$s/$$f"; true; done; done
+restore-annotations:  ## copy committed annotations back into the work folder
+	@for s in front back; do d="$${NEPALINOTE_WORK:-work}/$(DENOM)/annotate/$$s"; mkdir -p "$$d"; \
+	  cp annotations/$(DENOM)/$$s/*.json "$$d"/ 2>/dev/null && echo "restored $$s"; true; done

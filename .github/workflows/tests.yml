@@ -1,0 +1,22 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.11" }
+      - run: pip install opencv-python-headless numpy
+      - run: python tests/test_pipeline_synthetic.py
+  app:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: has_app
+        run: echo "yes=$([ -f mobile/pubspec.yaml ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+      - if: steps.has_app.outputs.yes == 'true'
+        uses: subosito/flutter-action@v2
+        with: { channel: stable }
+      - if: steps.has_app.outputs.yes == 'true'
+        run: cd mobile && flutter pub get && flutter analyze && flutter test

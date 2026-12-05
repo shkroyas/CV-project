@@ -1,0 +1,35 @@
+{
+  "_comment": "Single source of truth for denominations, sides and the security features annotated on each side. Class names are generated as <feature>_genuine / <feature>_fake. Edit feature lists after looking at your real notes; then re-run the pipeline. To add Rs 500, copy the rs1000 block, rename it rs500 and adjust features.",
+  "region_attribute": "feature",
+  "note_aspect": 2.13,
+  "decision": {
+    "conf_threshold": 0.35,
+    "min_features": 2,
+    "fake_ratio_threshold": 0.5,
+    "smoothing_frames": 5
+  },
+  "denominations": {
+    "rs1000": {
+      "label": "Rs 1000",
+      "hf_repo": "rockerritesh/NepaliNote",
+      "sides": {
+        "front": [
+          "security_thread",
+          "watermark",
+          "see_through_register",
+          "braille_mark",
+          "iridescent_ink",
+          "emboss",
+          "denomination_numeral"
+        ],
+        "back": [
+          "security_thread",
+          "watermark",
+          "see_through_register",
+          "iridescent_ink",
+          "denomination_numeral"
+        ]
+      }
+    }
+  }
+}

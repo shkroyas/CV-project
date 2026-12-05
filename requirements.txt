@@ -1,0 +1,5 @@
+ultralytics>=8.4.142
+huggingface_hub>=0.24
+opencv-python-headless>=4.8
+numpy
+wandb
