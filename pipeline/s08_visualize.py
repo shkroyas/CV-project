@@ -12,7 +12,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from common import RUNS, WORK, class_names, features_for, load_config, note_verdict
+from common import RUNS, WORK, class_names, features_for, load_config, note_verdict, run_name
 
 COLORS = {"GENUINE": (60, 180, 75), "FAKE": (40, 40, 230), "UNCERTAIN": (0, 190, 255)}
 
@@ -21,6 +21,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--denom", default="rs1000")
     ap.add_argument("--arch", default="yolov8n-seg")
+    ap.add_argument("--imgsz", type=int, default=640, help="picks the run trained at this size")
+    ap.add_argument("--epochs", type=int, default=50, help="picks the run trained for this many epochs")
     ap.add_argument("--n", type=int, default=12)
     a = ap.parse_args()
     from ultralytics import YOLO
@@ -28,7 +30,7 @@ def main():
     out = WORK / "figures"
     out.mkdir(parents=True, exist_ok=True)
     for side in ("front", "back"):
-        w = RUNS / f"{a.denom}_{side}_{a.arch}" / "weights" / "best.pt"
+        w = RUNS / run_name(a.denom, side, a.arch, a.imgsz, a.epochs) / "weights" / "best.pt"
         if not w.exists():
             continue
         names = class_names(a.denom, side, cfg)
