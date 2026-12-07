@@ -77,6 +77,19 @@ What this shows:
 Caveat: we chose it by looking at the test set (there is no separate hold-out), so its perfect score is optimistic.
 Export: `make export EPOCHS=100`; speed is then measured on the phone in release mode.
 
+## Robustness to phone photos (ours) — decision rule set before the run
+
+Benchmark: `make robustness` (`pipeline/s09_robustness.py`) re-scores the 80 test notes with 8 fixed phone-photo
+problems (blur, motion blur, dark, bright, noise, JPEG q20, 10° tilt, perspective). Candidate: `make train-robust
+EPOCHS=100` (stronger brightness/saturation, ±10° rotation, shear, perspective, blur/noise/JPEG/grey via
+Albumentations; hue unchanged). Compared with the current phone model (640 px, 100 epochs).
+
+**Rule (written 2026-12-07, before seeing results):** the robust model replaces the phone model only if
+(a) its clean test note accuracy is at least as high on both sides, and (b) its mean note accuracy over the
+8 problems is higher. Otherwise we keep the current model and report the robustness table as a limitation.
+
+Results: _pending — `make train-robust EPOCHS=100` then `make robustness`._
+
 ## Limitations (say these in the report)
 
 1. **Test set overlaps training data.** 240 training images are near-duplicates of test images (dHash, step 1).

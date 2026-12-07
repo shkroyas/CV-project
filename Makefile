@@ -15,7 +15,7 @@ $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),,$(eval $(v) := $$(_shell_$(v)))))
 $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),$(eval export $(v)),$(eval unexport $(v))))
 SRCARG = $(if $(SRC),--src $(SRC),)
 
-.PHONY: env save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+.PHONY: env train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
 
 help:            ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(firstword $(MAKEFILE_LIST)) | sed 's/:.*##/\t/'
@@ -44,6 +44,10 @@ train:           ## 5 YOLOv8n-seg front + back (GPU; logs to W&B if logged in)
 	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
 baselines:       ## 5b YOLOv5 (paper baseline) + YOLO11 comparison
 	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --arch yolov5nu.pt --epochs $(EPOCHS) && $(PY) s05_train.py --denom $(DENOM) --arch yolo11n-seg.pt --epochs $(EPOCHS)
+train-robust:    ## 5c ours: stronger phone-photo augmentation (own run folder ...-robust); use with EPOCHS=100
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --aug robust
+robustness:      ## 9 ours: note accuracy under blur/dark/bright/noise/JPEG/tilt for every trained run
+	cd pipeline && $(PY) s09_robustness.py --denom $(DENOM)
 eval:            ## 6 metrics + note verdicts (+ chi-square if YOLOv5 baseline exists) -> W&B
 	cd pipeline && $(PY) s06_evaluate.py --denom $(DENOM) --wandb $(if $(BASELINE),$(foreach s,front back,--compare $(DENOM)_$(s)_yolov8n-seg$(ESUF) $(DENOM)_$(s)_yolov5nu$(ESUF)),)
 figures:         ## result images for slides
@@ -56,6 +60,7 @@ export-int8:     ## 7b int8 TFLite (faster on older phones)
 test:            ## pipeline tests (no GPU / internet needed)
 	$(PY) tests/test_make_env.py
 	$(PY) tests/test_train_paths.py
+	$(PY) tests/test_robustness.py
 	$(PY) tests/test_pipeline_synthetic.py
 
 app-get:         ## Flutter deps

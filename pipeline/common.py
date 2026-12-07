@@ -18,14 +18,16 @@ RUNS_NAME = "notecheck-runs"   # also the W&B project name (s05 opens the W&B ru
 RUNS = WORK / RUNS_NAME
 
 
-def run_name(denom: str, side: str, arch: str, imgsz: int = 640, epochs: int = 50) -> str:
-    """Folder name of a training run. 640 px / 50 epochs (paper setup) get no suffix, so other
-    settings never overwrite the paper-setup run: rs1000_front_yolov8n-seg-480-e100."""
+def run_name(denom: str, side: str, arch: str, imgsz: int = 640, epochs: int = 50, aug: str = "") -> str:
+    """Folder name of a training run. 640 px / 50 epochs / paper augmentation get no suffix, so other
+    settings never overwrite the paper-setup run: rs1000_front_yolov8n-seg-480-e100-robust."""
     name = f"{denom}_{side}_{Path(arch).stem}"
     if imgsz != 640:
         name += f"-{imgsz}"
     if epochs != 50:
         name += f"-e{epochs}"
+    if aug:
+        name += f"-{aug}"
     return name
 MOBILE_MODELS = ROOT / "mobile" / "assets" / "models"
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}

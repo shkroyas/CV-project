@@ -10,6 +10,7 @@ jobs:
       - run: pip install opencv-python-headless numpy
       - run: python tests/test_make_env.py
       - run: python tests/test_train_paths.py
+      - run: python tests/test_robustness.py
       - run: python tests/test_pipeline_synthetic.py
   app:
     runs-on: ubuntu-latest

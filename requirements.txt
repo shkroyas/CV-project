@@ -3,3 +3,4 @@ huggingface_hub>=0.24
 opencv-python-headless>=4.8
 numpy
 wandb
+albumentations>=2.0   # robust training preset (make train-robust)
