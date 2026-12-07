@@ -8,6 +8,7 @@ label generation, the note-level decision rule and the paper's chi-square.
 from __future__ import annotations
 
 import json
+from collections import Counter
 import os
 import shutil
 import subprocess
@@ -26,6 +27,7 @@ sys.path.insert(0, str(ROOT / "pipeline"))
 import common  # noqa: E402
 from s02_autocrop import ncc_crop  # noqa: E402
 from s03_annotate import read_via, via_project  # noqa: E402
+from s01_prepare import assign_splits  # noqa: E402
 from s06_evaluate import chi_square_yates  # noqa: E402
 
 W, H = 1065, 500  # ~2.13 aspect
@@ -111,7 +113,26 @@ def main():
                              {"cls_name": "watermark_fake", "conf": 0.3}], FEATS["front"], dec)
     assert v["verdict"] == "FAKE" and abs(v["fake_ratio"] - 0.6) < 1e-6, v
     assert common.note_verdict([{"cls_name": "watermark_genuine", "conf": 0.9}], FEATS["front"], dec)["verdict"] == "UNCERTAIN"
-    print("unit checks OK (labels, chi-square 28.99 matches paper, decision rule)")
+
+    # split: one near-duplicate group bigger than the val quota (NepaliNote back-fake case) must not
+    # go to val whole; small groups stay together; every side/auth gets train and val images
+    import random as _random
+    rows = [{"side": "back", "auth": "fake", "orig_split": "train"} for _ in range(40)]        # one big group
+    rows += [{"side": "back", "auth": "fake", "orig_split": "test"} for _ in range(4)]          # duplicates in test
+    rows += [{"side": "back", "auth": "genuine", "orig_split": "train"} for _ in range(40)]    # 20 pairs
+    groups = [list(range(44))] + [[44 + 2 * k, 45 + 2 * k] for k in range(20)]
+    assign_splits(rows, groups, 0.10, _random.Random(0))
+    sp = Counter((r["auth"], r["split"]) for r in rows)
+    assert sp[("fake", "test")] == 4 and sp[("fake", "val")] == 4 and sp[("fake", "train")] == 36, sp
+    assert sp[("genuine", "val")] == 4 and sp[("genuine", "train")] == 36, sp
+    for g in groups[1:]:
+        assert rows[g[0]]["split"] == rows[g[1]]["split"], "small duplicate group was split"
+    try:
+        assign_splits([{"side": "front", "auth": "fake", "orig_split": "train"}], [[0]], 0.10, _random.Random(0))
+        raise AssertionError("a stratum with no val image must be an error")
+    except SystemExit:
+        pass
+    print("unit checks OK (labels, chi-square 28.99 matches paper, decision rule, split)")
 
     # --- Algorithm 1 crop accuracy on a note placed on a big background
     note = bases["front"][0]
