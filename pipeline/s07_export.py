@@ -16,14 +16,15 @@ import json
 import shutil
 from pathlib import Path
 
-from common import MOBILE_MODELS as APP_MODELS, RUNS, WORK, class_names, features_for, load_config, model_id, write_json
+from common import MOBILE_MODELS as APP_MODELS, RUNS, WORK, class_names, features_for, load_config, model_id, run_name, write_json
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--denom", default="rs1000")
     ap.add_argument("--arch", default="yolov8n-seg", help="which trained runs to export (arch stem)")
-    ap.add_argument("--imgsz", type=int, default=640)
+    ap.add_argument("--imgsz", type=int, default=640, help="also picks the run trained at this size")
+    ap.add_argument("--epochs", type=int, default=50, help="picks the run trained for this many epochs")
     ap.add_argument("--format", default="litert", choices=["litert", "tflite", "onnx"],
                     help="litert = what the Ultralytics Flutter plugin >=0.8 expects (needs ultralytics>=8.4.142); "
                          "tflite = older plugin versions")
@@ -39,7 +40,7 @@ def main():
     models = {m["id"]: m for m in registry.get("models", [])}
 
     for side in ("front", "back"):
-        run = f"{a.denom}_{side}_{a.arch}"
+        run = run_name(a.denom, side, a.arch, a.imgsz, a.epochs)
         w = RUNS / run / "weights" / "best.pt"
         if not w.exists():
             print(f"[{side}] {w} not found — skipped")
