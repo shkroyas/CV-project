@@ -21,11 +21,22 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import time
 from pathlib import Path
 
 from common import RUNS, RUNS_NAME, WORK
+
+
+def start_wandb(name: str):
+    """Open the W&B run for this training (project notecheck-runs), or None without wandb / a key."""
+    try:
+        import wandb
+        if not wandb.api.api_key:
+            return None
+        return wandb.init(project=RUNS_NAME, name=name, job_type="train", reinit=True)
+    except Exception as e:  # monitoring must never break training
+        print(f"(W&B run not started: {e})")
+        return None
 
 
 def alert(title: str, text: str, level: str = "INFO"):
@@ -48,15 +59,19 @@ def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume):
     suffix = "" if imgsz == 640 else f"-{imgsz}"
     name = f"{denom}_{side}_{Path(arch).stem}{suffix}"
     last = RUNS / name / "weights" / "last.pt"
-    os.chdir(WORK)  # relative project dir -> clean W&B project name
+    # Absolute project: Ultralytics >= 8.4 puts a relative one under its own runs_dir (Colab local disk, not Drive).
+    # The W&B run is started here so its project stays "notecheck-runs" (Ultralytics logs into an open run).
+    wb = start_wandb(name)
     t0 = time.time()
     try:
         if resume and last.exists():
-            YOLO(str(last)).train(resume=True)
+            model = YOLO(str(last))
+            model.train(resume=True)
         else:
-            YOLO(arch).train(
+            model = YOLO(arch)
+            model.train(
                 data=str(data), epochs=epochs, imgsz=imgsz, batch=batch, device=device,
-                project=RUNS_NAME, name=name, exist_ok=True, patience=patience, seed=42,
+                project=str(RUNS), name=name, exist_ok=True, patience=patience, seed=42,
                 save_period=10,                       # extra checkpoints in case Colab disconnects
                 # paper's augmentations
                 translate=0.1, scale=0.5, shear=2.0, perspective=0.0005, mosaic=1.0, fliplr=0.5, flipud=0.0,
@@ -65,10 +80,16 @@ def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume):
                 plots=True,
             )
     except Exception as e:
+        if wb:
+            wb.finish(exit_code=1)
         alert(f"Training FAILED: {name}", f"{type(e).__name__}: {e}", "ERROR")
         raise
+    if wb:
+        wb.finish()
     mins = (time.time() - t0) / 60
-    best = RUNS / name / "weights" / "best.pt"
+    best = Path(model.trainer.save_dir) / "weights" / "best.pt"
+    if best != RUNS / name / "weights" / "best.pt":
+        print(f"warning: weights saved to {best}, not under {RUNS} — eval/export look in {RUNS}")
     alert(f"Training done: {name}", f"{mins:.0f} min. Weights: {best}")
     print(f"[{side}] best weights -> {best}")
     return {"side": side, "arch": arch, "imgsz": imgsz, "run": name, "weights": str(best)}
@@ -88,6 +109,7 @@ def main():
     a = ap.parse_args()
     sides = ["front", "back"] if a.side == "both" else [a.side]
     runs = [train(a.denom, s, a.arch, a.epochs, a.imgsz, a.batch, a.device, a.patience, a.resume) for s in sides]
+    RUNS.mkdir(parents=True, exist_ok=True)
     log = RUNS / "trained.json"
     prev = json.loads(log.read_text()) if log.exists() else []
     log.write_text(json.dumps(prev + runs, indent=2))

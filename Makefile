@@ -53,6 +53,7 @@ export-int8:     ## 7b int8 TFLite (faster on older phones)
 
 test:            ## pipeline tests (no GPU / internet needed)
 	$(PY) tests/test_make_env.py
+	$(PY) tests/test_train_paths.py
 	$(PY) tests/test_pipeline_synthetic.py
 
 app-get:         ## Flutter deps

@@ -97,9 +97,8 @@ def main():
         repo = cfg["denominations"][a.denom].get("hf_repo")
         if not repo:
             raise SystemExit("No hf_repo for this denomination; pass --src")
-        if not raw.exists() or not any(raw.iterdir()):
-            print(f"Downloading {repo} -> {raw}")
-            download(repo, raw)
+        print(f"Downloading {repo} -> {raw} (files already there are skipped; an interrupted download resumes)")
+        download(repo, raw)
         src = raw
 
     rows = []
