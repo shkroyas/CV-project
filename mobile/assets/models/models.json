@@ -35,7 +35,7 @@
         "iridescent_ink",
         "denomination_numeral"
       ],
-      "source_run": "rs1000_back_yolov8n-seg"
+      "source_run": "rs1000_back_yolov8n-seg-e100"
     },
     {
       "id": "rs1000_front",
@@ -68,7 +68,7 @@
         "emboss",
         "denomination_numeral"
       ],
-      "source_run": "rs1000_front_yolov8n-seg"
+      "source_run": "rs1000_front_yolov8n-seg-e100"
     }
   ]
 }
