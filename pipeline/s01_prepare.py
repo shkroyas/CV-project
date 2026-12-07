@@ -42,6 +42,42 @@ class DSU:
         self.p[self.find(a)] = self.find(b)
 
 
+def assign_splits(rows, groups, val_frac, rng):
+    """Official test images stay test; the rest go to train/val, ~val_frac per side+auth.
+
+    Near-duplicate groups smaller than the val quota stay together (so one photo is not in both train and
+    val). A group bigger than the quota (NepaliNote's back fakes are ~all one group) is split randomly
+    val_frac:rest, like the paper's plain 90:10, instead of going to val whole.
+    Stops if any side+auth ends up without train or val images.
+    """
+    by_stratum = defaultdict(list)
+    for members in groups:
+        tr = [m for m in members if rows[m]["orig_split"] != "test"]
+        if tr:
+            by_stratum[(rows[tr[0]]["side"], rows[tr[0]]["auth"])].append(tr)
+    for r in rows:
+        r["split"] = "test" if r["orig_split"] == "test" else "train"
+    for key in sorted(by_stratum):
+        glist = by_stratum[key]
+        rng.shuffle(glist)
+        quota = round(val_frac * sum(len(g) for g in glist))
+        n_val = 0
+        for g in [g for g in glist if len(g) > quota]:
+            pick = rng.sample(g, round(val_frac * len(g)))
+            for m in pick:
+                rows[m]["split"] = "val"
+            n_val += len(pick)
+        for g in [g for g in glist if len(g) <= quota]:
+            if n_val + len(g) > quota:
+                continue
+            for m in g:
+                rows[m]["split"] = "val"
+            n_val += len(g)
+        counts = Counter(rows[m]["split"] for g in glist for m in g)
+        if not counts["train"] or not counts["val"]:
+            raise SystemExit(f"split failed for {key}: {dict(counts)} (need train and val images)")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--denom", default="rs1000")
@@ -109,26 +145,8 @@ def main():
             leaky += rows[m]["leaky"]
     dup_groups = sum(1 for g in groups.values() if len(g) > 1)
 
-    # split: official test stays test; train -> train/val by group, stratified by side+auth
-    rng = random.Random(a.seed)
-    by_stratum = defaultdict(list)
-    for gid, members in groups.items():
-        tr = [m for m in members if rows[m]["orig_split"] != "test"]
-        if tr:
-            key = (rows[tr[0]]["side"], rows[tr[0]]["auth"])
-            by_stratum[key].append(tr)
-    for r in rows:
-        r["split"] = "test" if r["orig_split"] == "test" else "train"
-    for key, glist in by_stratum.items():
-        rng.shuffle(glist)
-        total = sum(len(g) for g in glist)
-        n_val = 0
-        for g in glist:
-            if n_val >= a.val_frac * total:
-                break
-            for m in g:
-                rows[m]["split"] = "val"
-            n_val += len(g)
+    # split: official test stays test; train -> train/val, stratified by side+auth
+    assign_splits(rows, list(groups.values()), a.val_frac, random.Random(a.seed))
     if a.drop_leaky:
         rows = [r for r in rows if not r["leaky"]]
 
