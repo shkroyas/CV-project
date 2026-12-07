@@ -24,7 +24,7 @@ import json
 import time
 from pathlib import Path
 
-from common import RUNS, RUNS_NAME, WORK
+from common import RUNS, RUNS_NAME, WORK, run_name
 
 
 def start_wandb(name: str):
@@ -56,8 +56,7 @@ def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume):
     data = WORK / denom / "yolo" / side / "data.yaml"
     if not data.exists():
         raise SystemExit(f"{data} missing — run s04_build_yolo.py first")
-    suffix = "" if imgsz == 640 else f"-{imgsz}"
-    name = f"{denom}_{side}_{Path(arch).stem}{suffix}"
+    name = run_name(denom, side, arch, imgsz, epochs)
     last = RUNS / name / "weights" / "last.pt"
     # Absolute project: Ultralytics >= 8.4 puts a relative one under its own runs_dir (Colab local disk, not Drive).
     # The W&B run is started here so its project stays "notecheck-runs" (Ultralytics logs into an open run).

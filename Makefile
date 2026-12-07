@@ -2,6 +2,8 @@
 DENOM ?= rs1000
 SRC   ?=
 IMGSZ ?= 640
+EPOCHS ?= 50
+ESUF   = $(if $(filter-out 50,$(EPOCHS)),-e$(EPOCHS),)
 PY    ?= $(if $(wildcard .venv/bin/python),$(CURDIR)/.venv/bin/python,python3)
 
 # Laptop settings: .env (git-ignored, see .env.example) is loaded automatically.
@@ -39,17 +41,17 @@ dataset:         ## 4 VIA -> YOLO-seg datasets (front/back)
 data: prepare crop annotate-init  ## steps 1-3a in one go
 
 train:           ## 5 YOLOv8n-seg front + back (GPU; logs to W&B if logged in)
-	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ)
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
 baselines:       ## 5b YOLOv5 (paper baseline) + YOLO11 comparison
-	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --arch yolov5nu.pt && $(PY) s05_train.py --denom $(DENOM) --arch yolo11n-seg.pt
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --arch yolov5nu.pt --epochs $(EPOCHS) && $(PY) s05_train.py --denom $(DENOM) --arch yolo11n-seg.pt --epochs $(EPOCHS)
 eval:            ## 6 metrics + note verdicts (+ chi-square if YOLOv5 baseline exists) -> W&B
-	cd pipeline && $(PY) s06_evaluate.py --denom $(DENOM) --wandb $(if $(BASELINE),--compare $(DENOM)_back_yolov8n-seg $(DENOM)_back_yolov5nu,)
+	cd pipeline && $(PY) s06_evaluate.py --denom $(DENOM) --wandb $(if $(BASELINE),--compare $(DENOM)_back_yolov8n-seg$(ESUF) $(DENOM)_back_yolov5nu$(ESUF),)
 figures:         ## result images for slides
-	cd pipeline && $(PY) s08_visualize.py --denom $(DENOM)
+	cd pipeline && $(PY) s08_visualize.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
 export:          ## 7 LiteRT model -> mobile/assets/models + models.json
-	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ)
+	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
 export-int8:     ## 7b int8 TFLite (faster on older phones)
-	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --format tflite --int8
+	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --format tflite --int8
 
 test:            ## pipeline tests (no GPU / internet needed)
 	$(PY) tests/test_make_env.py

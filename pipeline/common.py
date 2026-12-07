@@ -14,8 +14,19 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG_PATH = Path(os.environ.get("NEPALINOTE_CONFIG", ROOT / "config" / "features.json"))
 WORK = Path(os.environ.get("NEPALINOTE_WORK", ROOT / "work"))   # generated data (git-ignored)
-RUNS_NAME = "notecheck-runs"   # also the W&B project name (Ultralytics uses the project dir name)
+RUNS_NAME = "notecheck-runs"   # also the W&B project name (s05 opens the W&B run with it)
 RUNS = WORK / RUNS_NAME
+
+
+def run_name(denom: str, side: str, arch: str, imgsz: int = 640, epochs: int = 50) -> str:
+    """Folder name of a training run. 640 px / 50 epochs (paper setup) get no suffix, so other
+    settings never overwrite the paper-setup run: rs1000_front_yolov8n-seg-480-e100."""
+    name = f"{denom}_{side}_{Path(arch).stem}"
+    if imgsz != 640:
+        name += f"-{imgsz}"
+    if epochs != 50:
+        name += f"-e{epochs}"
+    return name
 MOBILE_MODELS = ROOT / "mobile" / "assets" / "models"
 IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp", ".tif", ".tiff"}
 

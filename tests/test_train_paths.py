@@ -54,7 +54,20 @@ def main() -> None:
     assert best.exists(), f"weights not under RUNS ({common.RUNS}); project={calls[-1].get('project')}"
     log = json.loads((common.RUNS / "trained.json").read_text())
     assert log[-1]["weights"] == str(best), log
-    print("train path checks OK (weights under work/notecheck-runs, trained.json written)")
+
+    # a longer run gets its own folder (never overwrites the paper-setup run) and the same name everywhere
+    sys.argv = ["s05_train.py", "--denom", "rs1000", "--side", "front", "--epochs", "100"]
+    s05_train.main()
+    assert (common.RUNS / "rs1000_front_yolov8n-seg-e100" / "weights" / "best.pt").exists(), calls[-1]["name"]
+    assert best.exists()
+    rn = common.run_name
+    assert rn("rs1000", "back", "yolov8n-seg.pt") == "rs1000_back_yolov8n-seg"
+    assert rn("rs1000", "back", "yolov8n-seg", 480) == "rs1000_back_yolov8n-seg-480"
+    assert rn("rs1000", "back", "yolov5nu.pt", 640, 100) == "rs1000_back_yolov5nu-e100"
+    assert rn("rs1000", "front", "yolov8n-seg", 480, 100) == "rs1000_front_yolov8n-seg-480-e100"
+    for f in ("s07_export.py", "s08_visualize.py"):
+        assert "run_name(" in (ROOT / "pipeline" / f).read_text(), f"{f} builds run names by hand"
+    print("train path checks OK (weights under work/notecheck-runs, trained.json written, run names)")
 
 
 if __name__ == "__main__":
