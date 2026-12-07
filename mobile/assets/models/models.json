@@ -1,0 +1,74 @@
+{
+  "decision": {
+    "conf_threshold": 0.35,
+    "min_features": 2,
+    "fake_ratio_threshold": 0.5,
+    "smoothing_frames": 5
+  },
+  "note_aspect": 2.13,
+  "models": [
+    {
+      "id": "rs1000_back",
+      "denom": "rs1000",
+      "label": "Rs 1000",
+      "side": "back",
+      "file": "assets/models/rs1000_back.tflite",
+      "format": "litert",
+      "imgsz": 640,
+      "task": "segment",
+      "classes": [
+        "security_thread_genuine",
+        "security_thread_fake",
+        "watermark_genuine",
+        "watermark_fake",
+        "see_through_register_genuine",
+        "see_through_register_fake",
+        "iridescent_ink_genuine",
+        "iridescent_ink_fake",
+        "denomination_numeral_genuine",
+        "denomination_numeral_fake"
+      ],
+      "features": [
+        "security_thread",
+        "watermark",
+        "see_through_register",
+        "iridescent_ink",
+        "denomination_numeral"
+      ],
+      "source_run": "rs1000_back_yolov8n-seg"
+    },
+    {
+      "id": "rs1000_front",
+      "denom": "rs1000",
+      "label": "Rs 1000",
+      "side": "front",
+      "file": "assets/models/rs1000_front.tflite",
+      "format": "litert",
+      "imgsz": 640,
+      "task": "segment",
+      "classes": [
+        "security_thread_genuine",
+        "security_thread_fake",
+        "watermark_genuine",
+        "watermark_fake",
+        "see_through_register_genuine",
+        "see_through_register_fake",
+        "braille_mark_genuine",
+        "braille_mark_fake",
+        "emboss_genuine",
+        "emboss_fake",
+        "denomination_numeral_genuine",
+        "denomination_numeral_fake"
+      ],
+      "features": [
+        "security_thread",
+        "watermark",
+        "see_through_register",
+        "braille_mark",
+        "emboss",
+        "denomination_numeral"
+      ],
+      "source_run": "rs1000_front_yolov8n-seg"
+    }
+  ]
+}

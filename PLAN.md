@@ -59,11 +59,11 @@ Claude Code prompt (each person, first session):
 ## Phase 2 — Training (A) and app skeleton (B) in parallel (Dec 2 – Dec 5)
 
 **A — training on the L4 (notebook `notebooks/NoteCheck_Colab.ipynb`):**
-- [ ] Run 1, paper setup: `make train` (YOLOv8n-seg, front + back, 50 epochs, 640, batch 32). Watch it in
+- [x] Run 1, paper setup: `make train` (YOLOv8n-seg, front + back, 50 epochs, 640, batch 32). Watch it in
       W&B → project `notecheck-runs` (loss curves, mAP, GPU use, console log). If Colab drops: `--resume`.
 - [ ] Run 2, phone-speed variant: `make train IMGSZ=480`.
 - [ ] Run 3, paper's baseline: `make baselines` (YOLOv5 + YOLO11) — needed for the chi-square slide.
-- [ ] `make export` → commit `mobile/assets/models/*` so B can test with the real model.
+- [x] `make export` → commit `mobile/assets/models/*` so B can test with the real model.
 
 **B — app (spec: `mobile/README.md`):**
 - [ ] Create the app with the official plugin, first with the plugin's built-in default model to prove the
