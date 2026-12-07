@@ -9,6 +9,19 @@ Both annotate, both review each other's PRs, both write the report. Tick boxes `
 **Tools:** GitHub (private repo, PRs, Issues) · Claude Code on both laptops · Colab Pro (L4) for GPU steps ·
 shared Google Drive folder `notecheck_work` for data and runs · Weights & Biases team for live training logs.
 
+## Compressed schedule — finish by Dec 9 (target set Dec 5)
+
+The phase dates below were the original plan. Current targets:
+
+- **Dec 7 (Sun):** A: `make prepare crop annotate-init`, check crop previews. A + B: agree `config/features.json`
+  (PR). A annotates front, B annotates back in VIA. A: `make propagate`, `/check-annotations`, `make dataset`.
+  Get the dataset onto Drive `notecheck_work` (upload `rs1000/yolo/` from the laptop, or run the notebook's data
+  cells on Colab). Start training run 1 on the Colab L4 tonight. B: app skeleton with the default model.
+- **Dec 8 (Mon):** A: run 2 (`IMGSZ=480`) and baselines, then `make eval BASELINE=1`, `make figures`, `make export`
+  → PR the models. B: swap in our models, `/speed-check`. Both: pick the final model.
+- **Dec 9 (Tue):** real-world tests (Phase 4), `make app-apk`, demo video, report draft and slides.
+  Use `docs/paper_facts.md` to keep paper facts and our choices apart.
+
 ---
 
 ## Phase 0 — Setup (Nov 28, both, ~2 h)
