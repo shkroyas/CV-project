@@ -57,6 +57,20 @@ def chi_square_yates(a, b, c, d):
     return chi2, math.erfc(math.sqrt(chi2 / 2))
 
 
+def chi_square_lines(name_a: str, ra: dict, name_b: str, rb: dict) -> list[str]:
+    """Markdown lines: fake-region TP/FN of two runs and the chi-square test between them."""
+    chi2, p = chi_square_yates(ra["region_fake_TP"], ra["region_fake_FN"], rb["region_fake_TP"], rb["region_fake_FN"])
+    lines = ["", "| model | TP (fake) | FN |", "|---|---|---|",
+             f"| {name_a} | {ra['region_fake_TP']} | {ra['region_fake_FN']} |",
+             f"| {name_b} | {rb['region_fake_TP']} | {rb['region_fake_FN']} |"]
+    if math.isnan(chi2):
+        lines.append("\nChi-square not defined: a whole row or column of the table is zero "
+                     "(e.g. both models found every fake region), so there is no difference to test.")
+    else:
+        lines.append(f"\nChi-square (Yates, df=1) = {chi2:.2f}, p = {p:.3g}")
+    return lines
+
+
 def evaluate_run(run: dict, denom: str, cfg: dict) -> dict:
     from ultralytics import YOLO
     side = run["side"]
@@ -114,7 +128,8 @@ def evaluate_run(run: dict, denom: str, cfg: dict) -> dict:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--denom", default="rs1000")
-    ap.add_argument("--compare", nargs=2, metavar=("RUN_A", "RUN_B"), help="chi-square between two runs")
+    ap.add_argument("--compare", nargs=2, action="append", metavar=("RUN_A", "RUN_B"),
+                    help="chi-square between two runs (repeat for more pairs)")
     ap.add_argument("--wandb", action="store_true", help="log the results table to W&B (project notecheck-runs)")
     a = ap.parse_args()
     cfg = load_config()
@@ -135,13 +150,9 @@ def main():
                      f"{f(r['fake_class_recall'])} | {f(r['region_fake_recall'])} | {f(r['note_accuracy'])} | "
                      f"{f(r['note_fake_recall'])} | {f(r['note_uncertain_rate'])} |")
     lines.append("\nPaper (Giri et al., 2024): recall front 0.82456, back 0.9863.")
-    if a.compare:
-        ra, rb = (results.get(x) or json.loads((reports / f"{x}.json").read_text()) for x in a.compare)
-        chi2, p = chi_square_yates(ra["region_fake_TP"], ra["region_fake_FN"], rb["region_fake_TP"], rb["region_fake_FN"])
-        lines += ["", "| model | TP (fake) | FN |", "|---|---|---|",
-                  f"| {a.compare[0]} | {ra['region_fake_TP']} | {ra['region_fake_FN']} |",
-                  f"| {a.compare[1]} | {rb['region_fake_TP']} | {rb['region_fake_FN']} |",
-                  f"\nChi-square (Yates, df=1) = {chi2:.2f}, p = {p:.3g}"]
+    for name_a, name_b in a.compare or []:
+        ra, rb = (results.get(x) or json.loads((reports / f"{x}.json").read_text()) for x in (name_a, name_b))
+        lines += chi_square_lines(name_a, ra, name_b, rb)
     (reports / f"summary_{a.denom}.md").write_text("\n".join(lines) + "\n")
     print("\n".join(lines))
     print(f"\nSaved -> {reports}")

@@ -28,7 +28,7 @@ import common  # noqa: E402
 from s02_autocrop import ncc_crop  # noqa: E402
 from s03_annotate import read_via, via_project  # noqa: E402
 from s01_prepare import assign_splits  # noqa: E402
-from s06_evaluate import chi_square_yates  # noqa: E402
+from s06_evaluate import chi_square_lines, chi_square_yates  # noqa: E402
 
 W, H = 1065, 500  # ~2.13 aspect
 FEATS = {"front": common.features_for("rs1000", "front"), "back": common.features_for("rs1000", "back")}
@@ -107,6 +107,10 @@ def main():
     assert common.parse_labels(Path("Train/Back/Fake/x.jpg")) == {"split": "train", "side": "back", "auth": "fake"}
     chi2, p = chi_square_yates(51, 0, 21, 20)
     assert abs(chi2 - 28.99) < 0.01, chi2
+    txt = "\n".join(chi_square_lines("a", {"region_fake_TP": 120, "region_fake_FN": 0}, "b", {"region_fake_TP": 120, "region_fake_FN": 0}))
+    assert "nan" not in txt and "not defined" in txt, txt          # both models found every fake region
+    txt = "\n".join(chi_square_lines("v5", {"region_fake_TP": 51, "region_fake_FN": 0}, "v8", {"region_fake_TP": 21, "region_fake_FN": 20}))
+    assert "= 28.99" in txt, txt
     dec = {"conf_threshold": 0.35, "min_features": 2, "fake_ratio_threshold": 0.5}
     v = common.note_verdict([{"cls_name": "security_thread_fake", "conf": 0.9},
                              {"cls_name": "watermark_genuine", "conf": 0.6},
