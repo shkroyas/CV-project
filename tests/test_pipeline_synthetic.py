@@ -117,6 +117,10 @@ def main():
                              {"cls_name": "watermark_fake", "conf": 0.3}], FEATS["front"], dec)
     assert v["verdict"] == "FAKE" and abs(v["fake_ratio"] - 0.6) < 1e-6, v
     assert common.note_verdict([{"cls_name": "watermark_genuine", "conf": 0.9}], FEATS["front"], dec)["verdict"] == "UNCERTAIN"
+    v = common.note_verdict([{"cls_name": "security_thread_genuine", "conf": 0.9},
+                             {"cls_name": "watermark_genuine", "conf": 0.8},
+                             {"cls_name": "emboss_fake", "conf": 0.5}], FEATS["front"], dec)
+    assert v["verdict"] == "GENUINE" and abs(v["fake_ratio"] - 0.5 / 2.2) < 1e-6, v
 
     # split: one near-duplicate group bigger than the val quota (NepaliNote back-fake case) must not
     # go to val whole; small groups stay together; every side/auth gets train and val images

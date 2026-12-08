@@ -2,7 +2,7 @@
 
 Everything that more than one step needs lives here: config loading, class-name
 generation, label parsing from folder names, image hashing and the note-level
-decision rule (kept identical to app/yolo.js so offline metrics match the app).
+decision rule (kept identical to mobile/lib/verdict.dart so offline metrics match the app).
 """
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ def note_verdict(detections: list[dict], expected_features: list[str], decision:
       - UNCERTAIN if fewer than min_features distinct features were found
       - FAKE if fake_score / (fake_score + genuine_score) >= fake_ratio_threshold
       - GENUINE otherwise
-    Mirrors noteVerdict() in app/yolo.js — keep both in sync.
+    Mirrors noteVerdict() in mobile/lib/verdict.dart — keep both in sync.
     """
     thr = decision.get("conf_threshold", 0.35)
     best: dict[str, tuple[str, float]] = {}
