@@ -12,6 +12,7 @@
     "rs1000": {
       "label": "Rs 1000",
       "hf_repo": "rockerritesh/NepaliNote",
+      "classifier_label": "thousand",
       "sides": {
         "front": [
           "security_thread",
