@@ -53,6 +53,7 @@ class _CheckScreenState extends State<CheckScreen> {
   // calmer than the defaults (phone test 2: "too responsive"): verdict must hold 1 s, 3.5 s between phrases
   final _announcer = VoiceAnnouncer(
     settle: const Duration(milliseconds: 1000),
+    fakeSettle: const Duration(milliseconds: 3000), // phone test 5: "fake" was said too hastily
     minGap: const Duration(milliseconds: 3500),
   );
   final _gate = PhraseGate(); // note names: at most one phrase per 3 s, latest wins
@@ -91,7 +92,10 @@ class _CheckScreenState extends State<CheckScreen> {
         _denom = denom;
         _side = side;
         _model = cfg.find(denom, side)!;
-        _smoother = VerdictSmoother(cfg.decision.smoothingFrames);
+        // at least 12 frames (≈1 s at 12 FPS): 5 flickered on the phone (ours)
+        _smoother = VerdictSmoother(
+          cfg.decision.smoothingFrames < 12 ? 12 : cfg.decision.smoothingFrames,
+        );
         // scan only when asked: Scan button or 'scan' (phone test 4)
         _flow = cfg.classifier == null ? null : NoteFlow(cfg, scanOnRequest: true);
         _initialModelPath = cfg.classifier?.file ?? _model.file;
@@ -243,11 +247,14 @@ class _CheckScreenState extends State<CheckScreen> {
     final v = noteVerdict(detections, _model.features, cfg.decision);
     final smoothed = _smoother.add(v.verdict);
     final found = _model.features.where(v.features.containsKey).length;
+    final cue = _announcer.update(smoothed, DateTime.now());
     setState(() {
-      _verdict = smoothed;
+      // the banner shows only verdicts that held long enough to be announced (no flashing "FAKE")
+      if (cue == Cue.genuine) _verdict = Verdict.genuine;
+      if (cue == Cue.fake) _verdict = Verdict.fake;
+      if (cue == Cue.holdSteady) _verdict = Verdict.uncertain;
       _featuresFound = found;
     });
-    final cue = _announcer.update(smoothed, DateTime.now());
     if (cue != null) {
       _voice.cue(cue, found: found, total: _model.features.length);
     }

@@ -18,6 +18,8 @@ void main() {
     expect(parseCommand('voice on'), Command.voiceOn);
     expect(parseCommand('check'), Command.check);
     expect(parseCommand('scan'), Command.scan);
+    expect(parseCommand('what is this note'), Command.scan);
+    expect(parseCommand('which note is this'), Command.scan);
     expect(parseCommand('start scanning'), Command.scan);
     expect(parseCommand('search'), Command.scan);
     expect(parseCommand('check the note'), Command.check);
@@ -38,6 +40,8 @@ void main() {
     expect(parseCommand('आवाज खोल'), Command.voiceOn);
     expect(parseCommand('जाँच'), Command.check);
     expect(parseCommand('खोज'), Command.scan);
+    expect(parseCommand('यो कुन नोट हो'), Command.scan);
+    expect(parseCommand('यो के हो'), Command.scan);
     expect(parseCommand('सुरु गर'), Command.scan);
     expect(parseCommand('जाँच गर'), Command.check);
     expect(parseCommand('असली हो'), Command.check);

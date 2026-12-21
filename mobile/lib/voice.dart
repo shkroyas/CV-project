@@ -168,6 +168,7 @@ enum Cue { genuine, fake, holdSteady, flip }
 /// The verdict is already a 5-frame majority vote (VerdictSmoother); this adds a time-based guard on top.
 class VoiceAnnouncer {
   final Duration settle;
+  final Duration fakeSettle; // FAKE must hold this long (>= settle): a wrong "fake" is the worst error
   final Duration minGap;
   final Duration reminder;
 
@@ -178,9 +179,10 @@ class VoiceAnnouncer {
 
   VoiceAnnouncer({
     this.settle = const Duration(milliseconds: 600),
+    Duration? fakeSettle,
     this.minGap = const Duration(milliseconds: 2500),
     this.reminder = const Duration(seconds: 8),
-  });
+  }) : fakeSettle = fakeSettle ?? settle;
 
   /// Feed every smoothed verdict; returns the cue to announce now, or null.
   Cue? update(Verdict v, DateTime now) {
@@ -188,7 +190,7 @@ class VoiceAnnouncer {
       _pending = v;
       _pendingSince = now;
     }
-    final stable = now.difference(_pendingSince!) >= settle;
+    final stable = now.difference(_pendingSince!) >= (v == Verdict.fake ? fakeSettle : settle);
     final gapOk = _lastSpoke == null || now.difference(_lastSpoke!) >= minGap;
     if (!stable || !gapOk) return null;
 

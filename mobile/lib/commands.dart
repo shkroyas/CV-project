@@ -9,7 +9,7 @@ const _keywords = <(Command, List<String>)>[
   (Command.voiceOff, ['voice off', 'mute', 'आवाज बन्द', 'चुप']),
   (Command.voiceOn, ['voice on', 'unmute', 'आवाज खोल', 'आवाज खुला']),
   (Command.newNote, ['new note', 'next note', 'another note', 'नयाँ नोट', 'अर्को नोट']),
-  (Command.scan, ['scan', 'search', 'start', 'find', 'खोज', 'सुरु', 'स्क्यान']),
+  (Command.scan, ['scan', 'search', 'start', 'find', 'what', 'which', 'खोज', 'सुरु', 'स्क्यान', 'कुन', 'के हो']),
   (Command.check, ['check', 'genuine', 'जाँच', 'असली']),
   (Command.repeat, ['repeat', 'say again', 'again', 'फेरि भन', 'फेरि']),
   (Command.nepali, ['nepali', 'नेपाली']),
