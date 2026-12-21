@@ -34,8 +34,8 @@
     }
   },
   "denomination_classifier": {
-    "_comment": "Ours, not in the paper. Note classifier (Roboflow 'money detection', CC BY 4.0). Class names = dataset folders. A class whose name is some denomination's classifier_label gets that note's genuine/fake check in the app; the rest are only named. min_conf/votes/window: a value counts when one class with conf >= min_conf wins votes of the last window frames (our choice).",
-    "run": "denom_yolo11n-cls",
+    "_comment": "Ours, not in the paper. Note classifier (Roboflow 'money detection', CC BY 4.0). Class names = dataset folders. A class whose name is some denomination's classifier_label gets that note's genuine/fake check in the app; the rest are only named. min_conf/votes/window: a value counts when one class with conf >= min_conf wins votes of the last window frames (our choice). Class 'none' (no note in view) is ours too: generic non-note photos + own phone photos (d01 --negatives/--extra). Class 'multiple' (more than one note in view, collages from d01 --multiple) is ours as well.",
+    "run": "denom_yolo11n-cls-v3",
     "imgsz": 224,
     "min_conf": 0.6,
     "window": 5,
@@ -68,7 +68,17 @@
       "thousand": {
         "label": "Rs 1000",
         "value": 1000
+      },
+      "none": {
+        "label": "No note",
+        "value": 0
+      },
+      "multiple": {
+        "label": "Multiple notes",
+        "value": -1
       }
-    }
+    },
+    "none_class": "none",
+    "multiple_class": "multiple"
   }
 }
