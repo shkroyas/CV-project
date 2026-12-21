@@ -60,6 +60,13 @@ def main() -> None:
     s05_train.main()
     assert (common.RUNS / "rs1000_front_yolov8n-seg-e100" / "weights" / "best.pt").exists(), calls[-1]["name"]
     assert best.exists()
+    # robust preset: own folder, stronger photometric/geometric augmentation, hue kept small
+    sys.argv = ["s05_train.py", "--denom", "rs1000", "--side", "front", "--epochs", "100", "--aug", "robust"]
+    s05_train.main()
+    kw = calls[-1]
+    assert kw["name"] == "rs1000_front_yolov8n-seg-e100-robust", kw["name"]
+    assert kw["hsv_v"] >= 0.5 and kw["degrees"] >= 10 and kw["hsv_h"] <= 0.01, kw
+    assert calls[0].get("degrees", 0.0) == 0.0, "paper-setup run must keep the paper's augmentation"
     rn = common.run_name
     assert rn("rs1000", "back", "yolov8n-seg.pt") == "rs1000_back_yolov8n-seg"
     assert rn("rs1000", "back", "yolov8n-seg", 480) == "rs1000_back_yolov8n-seg-480"

@@ -51,12 +51,37 @@ def alert(title: str, text: str, level: str = "INFO"):
         print(f"(W&B alert skipped: {e})")
 
 
-def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume):
+PAPER_AUG = dict(  # the paper's augmentations; mild colour jitter only (colour is a real security cue)
+    translate=0.1, scale=0.5, shear=2.0, perspective=0.0005, mosaic=1.0, fliplr=0.5, flipud=0.0,
+    hsv_h=0.005, hsv_s=0.3, hsv_v=0.3)
+# Ours: closer to handheld phone photos (light, tilt, blur, noise, JPEG). Hue stays small on purpose.
+ROBUST_AUG = dict(PAPER_AUG, translate=0.15, shear=5.0, perspective=0.001, degrees=10.0, hsv_s=0.5, hsv_v=0.6)
+
+
+def robust_pixel_augs():
+    """Pixel-level Albumentations for the robust preset (None if albumentations is not installed)."""
+    try:
+        import albumentations as A
+    except ImportError:
+        print("(albumentations not installed: robust run uses geometric/colour augmentation only)")
+        return None
+    # albumentations >= 2.0 argument names; defaults would be no-ops (JPEG quality 99-100) or far too strong (noise)
+    return [A.MotionBlur(blur_limit=(3, 9), p=0.2), A.GaussianBlur(blur_limit=(3, 7), p=0.1),
+            A.GaussNoise(std_range=(0.02, 0.08), p=0.2), A.ImageCompression(quality_range=(30, 90), p=0.3),
+            A.RandomBrightnessContrast(brightness_limit=0.3, contrast_limit=0.3, p=0.3), A.ToGray(p=0.05)]
+
+
+def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume, aug=""):
     from ultralytics import YOLO
     data = WORK / denom / "yolo" / side / "data.yaml"
     if not data.exists():
         raise SystemExit(f"{data} missing — run s04_build_yolo.py first")
-    name = run_name(denom, side, arch, imgsz, epochs)
+    name = run_name(denom, side, arch, imgsz, epochs, aug)
+    hyp = dict(ROBUST_AUG) if aug == "robust" else dict(PAPER_AUG)
+    if aug == "robust":
+        extra = robust_pixel_augs()
+        if extra:
+            hyp["augmentations"] = extra
     last = RUNS / name / "weights" / "last.pt"
     # Absolute project: Ultralytics >= 8.4 puts a relative one under its own runs_dir (Colab local disk, not Drive).
     # The W&B run is started here so its project stays "notecheck-runs" (Ultralytics logs into an open run).
@@ -72,11 +97,7 @@ def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume):
                 data=str(data), epochs=epochs, imgsz=imgsz, batch=batch, device=device,
                 project=str(RUNS), name=name, exist_ok=True, patience=patience, seed=42,
                 save_period=10,                       # extra checkpoints in case Colab disconnects
-                # paper's augmentations
-                translate=0.1, scale=0.5, shear=2.0, perspective=0.0005, mosaic=1.0, fliplr=0.5, flipud=0.0,
-                # mild colour jitter only (colour is a real security cue)
-                hsv_h=0.005, hsv_s=0.3, hsv_v=0.3,
-                plots=True,
+                plots=True, **hyp,
             )
     except Exception as e:
         if wb:
@@ -105,9 +126,10 @@ def main():
     ap.add_argument("--patience", type=int, default=0, help="0 = no early stop (paper ran fixed epochs)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--resume", action="store_true")
+    ap.add_argument("--aug", choices=["", "robust"], default="", help="'' = paper's augmentation; robust = ours")
     a = ap.parse_args()
     sides = ["front", "back"] if a.side == "both" else [a.side]
-    runs = [train(a.denom, s, a.arch, a.epochs, a.imgsz, a.batch, a.device, a.patience, a.resume) for s in sides]
+    runs = [train(a.denom, s, a.arch, a.epochs, a.imgsz, a.batch, a.device, a.patience, a.resume, a.aug) for s in sides]
     RUNS.mkdir(parents=True, exist_ok=True)
     log = RUNS / "trained.json"
     prev = json.loads(log.read_text()) if log.exists() else []
