@@ -37,6 +37,15 @@ One screen only.
 - Results come through `onStreamingData` (`lib/stream_parse.dart`): in `ultralytics_yolo` 0.8.2 classify results
   never reach `onResult`. Logic is in `lib/denomination.dart`, tested in `test/denomination_test.dart`.
 
+## Voice commands (ours, not in the paper)
+- Big **Voice command** button: listens once (up to 6 s, stops after 2 s of silence) with the phone's own Google
+  speech recogniser (`speech_to_text`), in the app's voice language (ne-NP or en-US). Offline once the phone has
+  the language pack (Settings → Google → Voice → Offline speech recognition).
+- Commands (English / Nepali): new note / नयाँ नोट, front / अगाडि, back / पछाडि, repeat / फेरि भन,
+  Nepali / नेपाली, English / अंग्रेजी, voice off / आवाज बन्द, voice on / आवाज खोल.
+  Keyword matching in `lib/commands.dart` (no AI), tested in `test/commands_test.dart`.
+- Not Whisper: on-device Whisper tiny/base is weak at Nepali and adds 40–75 MB; the phone's recogniser adds ~0.
+
 ## Speed budget ("almost real-time")
 Target **≥ 10 FPS (≤ 100 ms/frame)** on the slowest phone either of you will demo on, in `flutter run --release`
 (debug mode is several times slower — never measure speed in debug).

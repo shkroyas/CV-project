@@ -4,7 +4,10 @@
 
 import 'package:flutter/services.dart' show HapticFeedback, rootBundle;
 import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
+
+import 'commands.dart';
 
 import 'denomination.dart';
 import 'models_config.dart';
@@ -48,6 +51,8 @@ class _CheckScreenState extends State<CheckScreen> {
   NoteClass? _note; // value named by the classifier
   final _voice = VoiceGuide();
   final _announcer = VoiceAnnouncer();
+  final _speech = SpeechToText(); // phone's own recogniser, for voice commands (ours)
+  bool _listening = false;
 
   Verdict _verdict = Verdict.uncertain;
   int _featuresFound = 0;
@@ -63,6 +68,7 @@ class _CheckScreenState extends State<CheckScreen> {
 
   @override
   void dispose() {
+    _speech.cancel();
     _voice.dispose();
     super.dispose();
   }
@@ -202,6 +208,75 @@ class _CheckScreenState extends State<CheckScreen> {
     _announcer.reset(); // say the current verdict again in the new language
   }
 
+  /// Mic button: listen once (stops by itself), then act on the command. See lib/commands.dart.
+  Future<void> _listen() async {
+    if (_listening) {
+      await _speech.stop();
+      return;
+    }
+    await _voice.stop(); // don't hear our own voice
+    final ok = await _speech.initialize(
+      onStatus: (s) {
+        if (mounted && (s == 'done' || s == 'notListening')) setState(() => _listening = false);
+      },
+      onError: (_) {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!ok) {
+      _voice.say('Voice commands need the microphone and Google speech recognition.');
+      return;
+    }
+    HapticFeedback.selectionClick();
+    setState(() => _listening = true);
+    await _speech.listen(
+      onResult: (r) {
+        if (r.finalResult) _onCommand(firstCommand(r.alternates.map((a) => a.recognizedWords)));
+      },
+      listenOptions: SpeechListenOptions(
+        localeId: speechLocale(nepali: _voice.lang == VoiceLang.ne),
+        listenFor: const Duration(seconds: 6),
+        pauseFor: const Duration(seconds: 2),
+        partialResults: false,
+        listenMode: ListenMode.confirmation,
+      ),
+    );
+  }
+
+  Future<void> _onCommand(Command? c) async {
+    if (!mounted) return;
+    setState(() => _listening = false);
+    final cfg = _config!;
+    switch (c) {
+      case null:
+        _voice.say(Phrases.notUnderstood(_voice.lang));
+      case Command.newNote:
+        if (_flow != null) {
+          await _toIdentify();
+        } else {
+          _voice.say(Phrases.showNote(_voice.lang));
+        }
+      case Command.front || Command.back:
+        final side = c == Command.front ? 'front' : 'back';
+        if (_identifying || !cfg.sidesFor(_denom).contains(side)) {
+          _voice.say(Phrases.noSide(_voice.lang, cfg.checkedValues));
+        } else {
+          await _select(_denom, side); // also says "Front side." / "Back side."
+        }
+      case Command.repeat:
+        final t = _voice.lastText;
+        _voice.say(t ?? Phrases.showNote(_voice.lang));
+      case Command.nepali:
+        if (_voice.lang != VoiceLang.ne) await _toggleLang();
+      case Command.english:
+        if (_voice.lang != VoiceLang.en) await _toggleLang();
+      case Command.voiceOff:
+        if (_voice.enabled) _toggleVoice();
+      case Command.voiceOn:
+        if (!_voice.enabled) _toggleVoice();
+    }
+  }
+
   void _toggleVoice() {
     setState(() => _voice.enabled = !_voice.enabled);
     if (_voice.enabled) {
@@ -249,7 +324,7 @@ class _CheckScreenState extends State<CheckScreen> {
               ),
             ),
             _identifying ? _noteBanner(cfg) : _banner(),
-            if (_flow != null && !_identifying) _newNoteButton(),
+            _buttons(),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: ExcludeSemantics(
@@ -377,15 +452,37 @@ class _CheckScreenState extends State<CheckScreen> {
     );
   }
 
-  Widget _newNoteButton() => Padding(
+  /// Big buttons: voice command (always) and New note (in the check).
+  Widget _buttons() => Padding(
     padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
     child: SizedBox(
-      width: double.infinity,
       height: 56,
-      child: FilledButton.icon(
-        onPressed: _toIdentify,
-        icon: const Icon(Icons.refresh),
-        label: const Text('New note', style: TextStyle(fontSize: 18)),
+      child: Row(
+        children: [
+          Expanded(
+            child: FilledButton.tonalIcon(
+              onPressed: _listen,
+              icon: Icon(_listening ? Icons.hearing : Icons.mic),
+              label: Text(
+                _listening ? 'Listening…' : 'Voice command',
+                style: const TextStyle(fontSize: 18),
+                semanticsLabel: _listening
+                    ? 'Listening. Say a command.'
+                    : 'Voice command. Say new note, front, back, repeat, Nepali or English.',
+              ),
+            ),
+          ),
+          if (_flow != null && !_identifying) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _toIdentify,
+                icon: const Icon(Icons.refresh),
+                label: const Text('New note', style: TextStyle(fontSize: 18)),
+              ),
+            ),
+          ],
+        ],
       ),
     ),
   );
