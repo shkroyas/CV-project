@@ -100,6 +100,9 @@ class NoteFlow {
   final bool scanOnRequest;
   final Duration scanTimeout;
   DateTime? _scanStart;
+  final Map<String, int> _scanVotes = {};
+  static const weakMinConf = 0.35;
+  static const weakMinVotes = 10;
 
   late FlowMode mode = scanOnRequest ? FlowMode.idle : FlowMode.identify;
   String? _named; // last value announced in identify mode
@@ -116,20 +119,40 @@ class NoteFlow {
   /// One classifier frame (top-1 name and confidence, or null for an empty frame).
   FlowEvent? onClassified(String? name, double conf, DateTime now) {
     if (mode != FlowMode.identify) return null; // idle, or late frames from before the model switch
+    if (scanOnRequest && name != null && conf >= weakMinConf) {
+      _scanVotes[name] = (_scanVotes[name] ?? 0) + 1;
+    }
     final ev = _classified(name, conf, now);
     if (scanOnRequest) {
       if (ev != null) {
         mode = FlowMode.idle; // one result per scan
       } else if (now.difference(_scanStart ?? now) > scanTimeout) {
         mode = FlowMode.idle;
-        return NothingFound();
+        return _weakAnswer() ?? NothingFound();
       }
     }
     return ev;
   }
 
+  /// The user asked, so at the timeout a weak but consistent answer beats "no note found":
+  /// the most frequent class with at least [weakMinVotes] frames at conf >= [weakMinConf] (phone test 6, Rs 5).
+  FlowEvent? _weakAnswer() {
+    final best = _scanVotes.entries.where((e) => e.value >= weakMinVotes).toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if (best.isEmpty) return null;
+    final note = cfg.classifier!.byName(best.first.key);
+    if (note == null) return null;
+    if (note.none) return NoNote();
+    if (note.multiple) return MultipleNotes();
+    final checkable = note.denom != null && cfg.hasCheck(note.denom!);
+    _checkNote = checkable ? note : null;
+    _named = note.name;
+    return NamedNote(note, checkable);
+  }
+
   /// Scan button / "scan" command: look for one note.
   void startScan(DateTime now) {
+    _scanVotes.clear();
     mode = FlowMode.identify;
     _scanStart = now;
     _named = null;

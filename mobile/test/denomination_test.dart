@@ -184,6 +184,19 @@ void main() {
       expect(f.mode, FlowMode.idle);
     });
 
+    test('weak but consistent answer: at the scan timeout the most frequent note is named', () {
+      final f = flow();
+      f.startScan(at(0));
+      FlowEvent? last;
+      // Rs 5 seen at only 0.45 confidence for the whole scan (phone test 6): never settles normally
+      for (var ms = 0; ms <= f.scanTimeout.inMilliseconds + 200; ms += 100) {
+        last = f.onClassified('five', 0.45, at(ms)) ?? last;
+      }
+      expect(last, isA<NamedNote>());
+      expect((last as NamedNote).note.name, 'five');
+      expect(f.mode, FlowMode.idle);
+    });
+
     test('Rs 1000: Scan names it, Check starts the check from idle, the end of the check goes idle', () {
       final f = flow();
       f.startScan(at(0));

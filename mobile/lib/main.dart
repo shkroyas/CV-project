@@ -148,6 +148,15 @@ class _CheckScreenState extends State<CheckScreen> {
       if (waiting != null) _voice.say(waiting);
       return;
     }
+    if (flow != null && flow.mode == FlowMode.idle) {
+      // idle (waiting for Scan/Check): the classifier still runs, but its output is NOT a check result.
+      // Bug found on the phone: idle frames went into the genuine/fake verdict and the app kept saying
+      // "Hold steady" / "try flipping the note" every few seconds.
+      setState(() {});
+      final waiting = _gate.tick(now);
+      if (waiting != null) _voice.say(waiting);
+      return;
+    }
     _onDetections(frame.detections);
     final ev = flow?.onCheckFrame(frame.detections.length, now);
     if (ev != null) _onFlow(ev);
