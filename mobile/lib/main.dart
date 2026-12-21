@@ -53,6 +53,7 @@ class _CheckScreenState extends State<CheckScreen> {
   final _announcer = VoiceAnnouncer();
   final _speech = SpeechToText(); // phone's own recogniser, for voice commands (ours)
   bool _listening = false;
+  String _heard = ''; // what the recogniser understood, shown on screen
 
   Verdict _verdict = Verdict.uncertain;
   int _featuresFound = 0;
@@ -161,6 +162,8 @@ class _CheckScreenState extends State<CheckScreen> {
         HapticFeedback.mediumImpact();
         _voice.say(Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues));
         await _controller.switchModel(m.file, _taskOf(m));
+      case NoNote():
+        setState(() => _note = null); // banner back to "Show a note"; stays quiet
       case BackToIdentify():
         await _toIdentify();
     }
@@ -231,7 +234,10 @@ class _CheckScreenState extends State<CheckScreen> {
     setState(() => _listening = true);
     await _speech.listen(
       onResult: (r) {
-        if (r.finalResult) _onCommand(firstCommand(r.alternates.map((a) => a.recognizedWords)));
+        if (r.finalResult) {
+          setState(() => _heard = r.recognizedWords);
+          _onCommand(firstCommand(r.alternates.map((a) => a.recognizedWords)));
+        }
       },
       listenOptions: SpeechListenOptions(
         localeId: speechLocale(nepali: _voice.lang == VoiceLang.ne),
@@ -325,6 +331,11 @@ class _CheckScreenState extends State<CheckScreen> {
             ),
             _identifying ? _noteBanner(cfg) : _banner(),
             _buttons(),
+            if (_heard.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('Heard: "$_heard"', style: const TextStyle(color: Colors.white70)),
+              ),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: ExcludeSemantics(

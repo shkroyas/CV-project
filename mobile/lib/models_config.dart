@@ -47,12 +47,14 @@ class NoteClass {
   final String label; // e.g. Rs 500
   final int value; // e.g. 500
   final String? denom; // e.g. rs1000 when we can check this note for fakes, else null
+  final bool none; // the "no note in view" class
 
   const NoteClass({
     required this.name,
     required this.label,
     required this.value,
     required this.denom,
+    this.none = false,
   });
 
   factory NoteClass.fromJson(Map<String, dynamic> j) => NoteClass(
@@ -60,6 +62,7 @@ class NoteClass {
     label: (j['label'] as String?) ?? j['name'] as String,
     value: (j['value'] as num?)?.toInt() ?? 0,
     denom: j['denom'] as String?,
+    none: (j['none'] as bool?) ?? false,
   );
 }
 

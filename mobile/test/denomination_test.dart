@@ -48,6 +48,7 @@ final _json = jsonEncode({
       {'name': 'five', 'label': 'Rs 5', 'value': 5, 'denom': null},
       {'name': 'fivehundred', 'label': 'Rs 500', 'value': 500, 'denom': null},
       {'name': 'thousand', 'label': 'Rs 1000', 'value': 1000, 'denom': 'rs1000'},
+      {'name': 'none', 'label': 'No note', 'value': 0, 'denom': null, 'none': true},
     ],
   },
 });
@@ -152,6 +153,20 @@ void main() {
       expect(f.onCheckFrame(0, at(10900)), isNull); // 9.9 s since last feature
       expect(f.onCheckFrame(0, at(11100)), isA<BackToIdentify>());
       expect(f.mode, FlowMode.identify);
+    });
+
+    test('"no note" is never announced as a note; taking the note away lets it be named again', () {
+      final f = flow();
+      final events = <FlowEvent?>[];
+      show(f, 'none', events); // empty table at start: nothing to say
+      expect(events.whereType<FlowEvent>(), isEmpty);
+      show(f, 'fifty', events, from: 1000);
+      show(f, 'none', events, from: 2000);
+      show(f, 'fifty', events, from: 3000);
+      expect(events.whereType<NamedNote>(), hasLength(2));
+      expect(events.whereType<NoNote>(), hasLength(1));
+      expect(cfg.classifier!.byName('none')!.none, isTrue);
+      expect(cfg.classifier!.byName('fifty')!.none, isFalse);
     });
 
     test('New note goes back to identify, and the same value is named again', () {

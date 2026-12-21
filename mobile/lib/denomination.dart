@@ -50,6 +50,9 @@ class StartCheck extends FlowEvent {
   StartCheck(this.note, this.denom, this.side);
 }
 
+/// The note was taken away (classifier settled on "no note").
+class NoNote extends FlowEvent {}
+
 /// Back to the classifier (note taken away).
 class BackToIdentify extends FlowEvent {}
 
@@ -73,6 +76,11 @@ class NoteFlow {
     if (settled == null || settled == _named) return null;
     final note = cfg.classifier!.byName(settled);
     if (note == null) return null;
+    if (note.none) {
+      if (_named == null) return null; // nothing was named yet: stay quiet
+      _named = null; // the same note shown again is named again
+      return NoNote();
+    }
     _named = settled;
     final denom = note.denom;
     if (denom != null && cfg.hasCheck(denom)) {
