@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notecheck/denomination.dart';
@@ -227,5 +228,17 @@ void main() {
         '५ रुपैयाँ। नक्कली जाँच १००० को नोटमा मात्र।',
       );
     });
+  });
+
+  test('shipped models.json: classifier file exists, all 7 notes, only Rs 1000 is checked', () {
+    final shipped = ModelsConfig.fromJsonString(
+      File('assets/models/models.json').readAsStringSync(),
+    );
+    final c = shipped.classifier!;
+    expect(File(c.file).existsSync(), isTrue, reason: c.file);
+    expect(c.task, 'classify');
+    expect(c.classes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
+    expect(shipped.checkedValues, [1000]);
+    expect(shipped.hasCheck(c.byName('thousand')!.denom!), isTrue);
   });
 }
