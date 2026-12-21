@@ -9,6 +9,8 @@ Optional (ours): --extra DIR adds own phone photos from DIR/<class>/*.jpg (a "no
 split per class in shooting order (file name) 60/15/25 into train/val/test, so test has real phone photos.
 --negatives DIR adds generic photos that are not notes (e.g. Imagenette) as class "none", train/val only.
 Both are stretched to 640x640 like the Roboflow export and prefixed phone_ / neg_.
+--multiple N adds N collages of 2-3 notes (same split) on a negative or plain background as class "multiple",
+so the app can say "multiple notes" instead of guessing one value (val N/10, test N/5).
 
 Usage:
   python pipeline/d01_denom_prepare.py                       # --src defaults to ../money-detection-data/money-detection
@@ -51,6 +53,23 @@ def split_in_order(paths: list[Path]) -> list[tuple[Path, str]]:
     return [(p, "train" if i < n_train else "val" if i < n_train + n_val else "test") for i, p in enumerate(paths)]
 
 
+def collages(pool: list[Path], bgs: list[Path], n: int, seed: int, size: int = 640):
+    """n images with 2-3 different note photos each, scaled 35-60 %, at random places (may overlap)."""
+    rng = random.Random(seed)
+    for _ in range(n):
+        if bgs:
+            canvas = cv2.resize(cv2.imread(str(rng.choice(bgs))), (size, size))
+        else:
+            canvas = np.full((size, size, 3), rng.randint(60, 200), np.uint8)
+        k = rng.choice((2, 2, 3))
+        for p in (rng.sample(pool, k) if len(pool) >= k else rng.choices(pool, k=k)):
+            s = int(size * rng.uniform(0.35, 0.6))
+            note = cv2.resize(cv2.imread(str(p)), (s, s))
+            x, y = rng.randint(0, size - s), rng.randint(0, size - s)
+            canvas[y:y + s, x:x + s] = note
+        yield canvas
+
+
 def extra_rows(a) -> list[dict]:
     rows = []
     for d in map(Path, a.extra):
@@ -75,6 +94,7 @@ def main():
                          "(checked by eye on money-detection; no cross-class match up to 30)")
     ap.add_argument("--extra", action="append", default=[], help="own photos: DIR/<class>/*.jpg (repeatable)")
     ap.add_argument("--negatives", action="append", default=[], help="non-note photos for class 'none' (repeatable)")
+    ap.add_argument("--multiple", type=int, default=0, help="N train collages of 2-3 notes, class 'multiple'")
     ap.add_argument("--neg-max", type=int, default=2000, help="at most this many negatives (random, seed 42)")
     a = ap.parse_args()
     src, out = Path(a.src), DENOM_DATA
@@ -118,6 +138,20 @@ def main():
         cv2.imwrite(str(dst), img)
         counts[(r["split"], r["cls"])] += 1
         rows.append(r)
+
+    if a.multiple:
+        kept = [r for r in rows if not r.get("drop") and r["cls"] not in ("none", "multiple") and "name" not in r]
+        negs = [r["path"] for r in rows if r["cls"] == "none"]
+        for split, n in (("train", a.multiple), ("val", max(1, a.multiple // 10)), ("test", max(1, a.multiple // 5))):
+            pool = [r["path"] for r in kept if r["split"] == split]
+            if not pool:
+                continue
+            for i, img in enumerate(collages(pool, negs, n, seed=hash(split) % 1000)):
+                dst = out / split / "multiple" / f"multi_{split}_{i:05d}.jpg"
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                cv2.imwrite(str(dst), img)
+                counts[(split, "multiple")] += 1
+        rows.append({"split": "train", "cls": "multiple"})
 
     classes = sorted({r["cls"] for r in rows})
     write_json(out / "manifest.json", {"src": str(src), "classes": classes, "dup_dist": a.dup_dist,

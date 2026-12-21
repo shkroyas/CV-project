@@ -36,10 +36,13 @@ def check_export_entry() -> None:
     assert [c["name"] for c in e["classes"]] == list(names.values())
     by = {c["name"]: c for c in e["classes"]}
     assert by["thousand"] == {"name": "thousand", "label": "Rs 1000", "value": 1000, "denom": "rs1000",
-                              "none": False}, by["thousand"]
+                              "none": False, "multiple": False}, by["thousand"]
     assert by["five"]["denom"] is None and by["five"]["value"] == 5 and by["five"]["none"] is False
     e2 = classifier_entry({0: "fifty", 1: "none"}, cfg, fmt="litert", imgsz=224, run="x")
-    assert e2["classes"][1] == {"name": "none", "label": "No note", "value": 0, "denom": None, "none": True}
+    assert e2["classes"][1] == {"name": "none", "label": "No note", "value": 0, "denom": None, "none": True,
+                                "multiple": False}
+    e3 = classifier_entry({0: "multiple"}, cfg, fmt="litert", imgsz=224, run="x")
+    assert e3["classes"][0]["multiple"] is True and e3["classes"][0]["none"] is False
     assert 0 < e["min_conf"] < 1 and 0 < e["votes"] <= e["window"]
     try:
         classifier_entry({0: "thousand", 1: "two"}, cfg, fmt="litert", imgsz=224, run="x")
@@ -138,6 +141,14 @@ def main() -> None:
     assert sum(n.startswith("neg_") for n in none_all) == 5 and not any(n.startswith("neg_") for n in names("test", "none"))
     assert sum(n.startswith("phone_") for n in none_all) == 4
     assert cv2.imread(str(d3 / "train" / "fifty" / "phone_IMG_000.jpg")).shape[:2] == (640, 640)
+    # --multiple: collages of 2-3 notes from the same split, class "multiple" (train n, val n/10, test n/5)
+    env4 = dict(env, DENOM_DATA=str(tmp / "d4"))
+    out = subprocess.run([sys.executable, str(ROOT / "pipeline" / "d01_denom_prepare.py"), "--src", str(src),
+                          "--negatives", str(tmp / "neg"), "--multiple", "10"], env=env4, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    d4 = tmp / "d4"
+    assert [len(list((d4 / s_ / "multiple").glob("*.jpg"))) for s_ in ("train", "val", "test")] == [10, 1, 2]
+    assert cv2.imread(str(sorted((d4 / "train" / "multiple").glob("*.jpg"))[0])).shape[:2] == (640, 640)
     print("denom prep checks OK (valid->val, train copies of test images removed incl. flipped, DENOM_DATA, "
           "phone photos + negatives)")
 
