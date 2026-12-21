@@ -12,6 +12,7 @@ Usage:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 from pathlib import Path
@@ -19,6 +20,12 @@ from pathlib import Path
 from common import MOBILE_MODELS as APP_MODELS, RUNS, load_config, write_json
 
 MODEL_ID = "denom_cls"
+
+
+def asset_name(model_file: Path, ext: str) -> str:
+    """denom_cls-<first 8 hex of sha256>.<ext>. The phone app keeps its own copy of each model by file name
+    (ultralytics_yolo 0.8.2), so an updated model must get a new name or old installs keep the old model."""
+    return f"{MODEL_ID}-{hashlib.sha256(model_file.read_bytes()).hexdigest()[:8]}.{ext}"
 
 
 def classifier_entry(names: dict[int, str], cfg: dict, fmt: str, imgsz: int, run: str) -> dict:
@@ -58,9 +65,13 @@ def main():
         out = Path(model.export(format=a.format, imgsz=a.imgsz, **({"half": True} if a.format == "tflite" else {})))
         if out.is_dir():
             out = next(out.glob("*float16.tflite"), None) or next(out.rglob("*.tflite"))
-    dst = APP_MODELS / Path(entry["file"]).name
+    ext = Path(entry["file"]).suffix.lstrip(".")
+    dst = APP_MODELS / asset_name(out, ext)
     dst.parent.mkdir(parents=True, exist_ok=True)
+    for old in APP_MODELS.glob(f"{MODEL_ID}*.{ext}"):  # one classifier in the app at a time
+        old.unlink()
     shutil.copy2(out, dst)
+    entry["file"] = f"assets/models/{dst.name}"
 
     reg_path = APP_MODELS / "models.json"
     registry = json.loads(reg_path.read_text()) if reg_path.exists() else {"models": []}

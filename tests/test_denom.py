@@ -46,6 +46,14 @@ def check_export_entry() -> None:
         raise AssertionError("unknown class must fail")
     except SystemExit:
         pass
+    # the phone keeps a copy of each model by FILE NAME (ultralytics_yolo 0.8.2), so a new model needs a new name
+    from d03_denom_export import asset_name
+    tmp = Path(tempfile.mkdtemp(prefix="notecheck_asset_"))
+    (tmp / "a.tflite").write_bytes(b"model one")
+    (tmp / "b.tflite").write_bytes(b"model two")
+    n1, n2 = asset_name(tmp / "a.tflite", "tflite"), asset_name(tmp / "b.tflite", "tflite")
+    assert n1.startswith("denom_cls-") and n1.endswith(".tflite") and len(n1) == len("denom_cls-12345678.tflite"), n1
+    assert n1 != n2 and asset_name(tmp / "a.tflite", "tflite") == n1
     print("denom export entry OK")
 
 
