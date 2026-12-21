@@ -79,6 +79,11 @@ class ClassifierModel {
   final int window;
   final int votes;
   final List<NoteClass> classes;
+  // "no note" / "multiple" settle faster (phone test 2): [specialVotes] votes at conf >= [specialMinConf]
+  final double specialMinConf;
+  final int specialVotes;
+  // after this many frames without a confident class, a named note counts as taken away
+  final int clearAfter;
 
   const ClassifierModel({
     required this.file,
@@ -88,6 +93,9 @@ class ClassifierModel {
     required this.window,
     required this.votes,
     required this.classes,
+    this.specialMinConf = 0.45,
+    this.specialVotes = 3,
+    this.clearAfter = 12,
   });
 
   factory ClassifierModel.fromJson(Map<String, dynamic> j) => ClassifierModel(
@@ -98,6 +106,9 @@ class ClassifierModel {
     window: (j['window'] as num?)?.toInt() ?? 5,
     votes: (j['votes'] as num?)?.toInt() ?? 4,
     classes: [for (final c in j['classes'] as List) NoteClass.fromJson(c as Map<String, dynamic>)],
+    specialMinConf: (j['special_min_conf'] as num?)?.toDouble() ?? 0.45,
+    specialVotes: (j['special_votes'] as num?)?.toInt() ?? 3,
+    clearAfter: (j['clear_after'] as num?)?.toInt() ?? 12,
   );
 
   NoteClass? byName(String name) {

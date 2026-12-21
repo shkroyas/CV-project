@@ -113,6 +113,39 @@ void main() {
     });
   });
 
+  group('sensitivity (phone test 2)', () {
+    test('"multiple" and "no note" settle faster: 3 of 5 votes at conf >= 0.45', () {
+      final t = DenomTracker.of(cls);
+      expect(t.add('multiple', 0.5), isNull);
+      expect(t.add('multiple', 0.5), isNull);
+      expect(t.add('multiple', 0.5), 'multiple');
+    });
+
+    test('a note still needs 4 of 5 votes at conf >= 0.6', () {
+      final t = DenomTracker.of(cls);
+      for (var i = 0; i < 5; i++) {
+        expect(t.add('fifty', 0.5), isNull);
+      }
+    });
+
+    test('note taken away: unsure frames clear the named note, the same note is named again', () {
+      final f = NoteFlow(cfg);
+      final events = <FlowEvent?>[];
+      for (var i = 0; i < 5; i++) {
+        events.add(f.onClassified('fifty', 0.9, at(i * 70)));
+      }
+      // classifier unsure (no class confident) for clear_after frames, e.g. hand moving the note away
+      for (var i = 0; i < cls.clearAfter + cls.window; i++) {
+        events.add(f.onClassified('ten', 0.3, at(1000 + i * 70)));
+      }
+      expect(events.whereType<NoNote>(), hasLength(1));
+      for (var i = 0; i < 5; i++) {
+        events.add(f.onClassified('fifty', 0.9, at(3000 + i * 70)));
+      }
+      expect(events.whereType<NamedNote>(), hasLength(2));
+    });
+  });
+
   group('NoteFlow', () {
     NoteFlow flow() => NoteFlow(cfg);
 

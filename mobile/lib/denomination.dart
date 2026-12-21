@@ -9,26 +9,55 @@ class DenomTracker {
   final int window;
   final int votes;
   final double minConf;
+  final Set<String> specials; // "none" / "multiple": need fewer votes at a lower confidence
+  final int specialVotes;
+  final double specialMinConf;
   final List<String?> _last = [];
+  int unsureFrames = 0; // consecutive frames that settled on nothing
 
-  DenomTracker(this.window, this.votes, this.minConf);
-  factory DenomTracker.of(ClassifierModel c) => DenomTracker(c.window, c.votes, c.minConf);
+  DenomTracker(
+    this.window,
+    this.votes,
+    this.minConf, {
+    this.specials = const {},
+    this.specialVotes = 3,
+    this.specialMinConf = 0.45,
+  });
+  factory DenomTracker.of(ClassifierModel c) => DenomTracker(
+    c.window,
+    c.votes,
+    c.minConf,
+    specials: {
+      for (final n in c.classes)
+        if (n.none || n.multiple) n.name,
+    },
+    specialVotes: c.specialVotes,
+    specialMinConf: c.specialMinConf,
+  );
 
   /// Feed one frame's top-1 (null if none); returns the settled class name or null.
   String? add(String? name, double conf) {
-    _last.add(name != null && conf >= minConf ? name : null);
+    final special = name != null && specials.contains(name);
+    _last.add(name != null && conf >= (special ? specialMinConf : minConf) ? name : null);
     if (_last.length > window) _last.removeAt(0);
     final counts = <String, int>{};
     for (final n in _last) {
       if (n != null) counts[n] = (counts[n] ?? 0) + 1;
     }
     for (final e in counts.entries) {
-      if (e.value >= votes) return e.key;
+      if (e.value >= (specials.contains(e.key) ? specialVotes : votes)) {
+        unsureFrames = 0;
+        return e.key;
+      }
     }
+    unsureFrames++;
     return null;
   }
 
-  void reset() => _last.clear();
+  void reset() {
+    _last.clear();
+    unsureFrames = 0;
+  }
 }
 
 enum FlowMode { identify, check }
@@ -76,7 +105,15 @@ class NoteFlow {
   FlowEvent? onClassified(String? name, double conf, DateTime now) {
     if (mode != FlowMode.identify) return null; // late frames from before the model switch
     final settled = _tracker.add(name, conf);
-    if (settled == null || settled == _named) return null;
+    if (settled == null) {
+      // nothing confident for a while after a note was named: it was taken away
+      if (_named != null && _tracker.unsureFrames >= cfg.classifier!.clearAfter) {
+        _named = null;
+        return NoNote();
+      }
+      return null;
+    }
+    if (settled == _named) return null;
     final note = cfg.classifier!.byName(settled);
     if (note == null) return null;
     if (note.none) {

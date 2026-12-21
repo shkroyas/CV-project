@@ -150,6 +150,9 @@ class VoiceAnnouncer {
 }
 
 /// Speaks and vibrates. Falls back to English if the phone has no Nepali voice.
+/// Slower than the engine default: phone test 2 found 0.5 too fast to follow (ours).
+const speechRate = 0.4;
+
 class VoiceGuide {
   final FlutterTts _tts = FlutterTts();
   VoiceLang lang = VoiceLang.en;
@@ -159,7 +162,7 @@ class VoiceGuide {
   Future<void> init() async {
     try {
       nepaliAvailable = (await _tts.isLanguageAvailable('ne-NP')) == true;
-      await _tts.setSpeechRate(0.5);
+      await _tts.setSpeechRate(speechRate);
       await _tts.awaitSpeakCompletion(false);
       await _applyLang();
     } catch (_) {
