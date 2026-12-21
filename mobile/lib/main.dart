@@ -50,7 +50,12 @@ class _CheckScreenState extends State<CheckScreen> {
   _flow; // null: models.json has no classifier, the app starts in the check (old behaviour)
   NoteClass? _note; // value named by the classifier
   final _voice = VoiceGuide();
-  final _announcer = VoiceAnnouncer();
+  // calmer than the defaults (phone test 2: "too responsive"): verdict must hold 1 s, 3.5 s between phrases
+  final _announcer = VoiceAnnouncer(
+    settle: const Duration(milliseconds: 1000),
+    minGap: const Duration(milliseconds: 3500),
+  );
+  final _gate = PhraseGate(); // note names: at most one phrase per 3 s, latest wins
   final _speech = SpeechToText(); // phone's own recogniser, for voice commands (ours)
   bool _listening = false;
   String _heard = ''; // what the recogniser understood, shown on screen
@@ -132,6 +137,8 @@ class _CheckScreenState extends State<CheckScreen> {
       final ev = flow.onClassified(top?.className, top?.confidence ?? 0, now);
       setState(() {});
       if (ev != null) _onFlow(ev);
+      final waiting = _gate.tick(now);
+      if (waiting != null) _voice.say(waiting);
       return;
     }
     _onDetections(frame.detections);
@@ -145,7 +152,7 @@ class _CheckScreenState extends State<CheckScreen> {
       case NamedNote(:final note):
         setState(() => _note = note);
         HapticFeedback.selectionClick();
-        _voice.say(Phrases.note(_voice.lang, note, checkable: false, checked: cfg.checkedValues));
+        _sayGated(Phrases.note(_voice.lang, note, checkable: false, checked: cfg.checkedValues));
       case StartCheck(:final note, :final denom, :final side):
         final m = cfg.find(denom, side)!;
         setState(() {
@@ -160,6 +167,7 @@ class _CheckScreenState extends State<CheckScreen> {
         _announcer.reset();
         _announcer.markSpoken(DateTime.now()); // the next verdict waits until this phrase is done
         HapticFeedback.mediumImpact();
+        _gate.spokeElsewhere(DateTime.now());
         _voice.say(
           Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues, side: side),
         );
@@ -167,12 +175,18 @@ class _CheckScreenState extends State<CheckScreen> {
       case MultipleNotes():
         setState(() => _note = cfg.classifier!.classes.firstWhere((c) => c.multiple));
         HapticFeedback.selectionClick();
-        _voice.say(Phrases.multiple(_voice.lang));
+        _sayGated(Phrases.multiple(_voice.lang));
       case NoNote():
-        setState(() => _note = null); // banner back to "Show a note"; stays quiet
+        setState(() => _note = null); // banner back to "Show a note"
+        _sayGated(Phrases.noNote(_voice.lang));
       case BackToIdentify():
         await _toIdentify();
     }
+  }
+
+  void _sayGated(String text) {
+    final now = _gate.offer(text, DateTime.now());
+    if (now != null) _voice.say(now);
   }
 
   /// "New note" button, or the Rs 1000 model saw nothing for a while.

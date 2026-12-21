@@ -57,6 +57,11 @@ class Phrases {
     VoiceLang.ne => 'धेरै नोट। एक पटकमा एउटा नोट देखाउनुहोस्।',
   };
 
+  static String noNote(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'No note.',
+    VoiceLang.ne => 'नोट छैन।',
+  };
+
   static String notUnderstood(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Sorry, say that again.',
     VoiceLang.ne => 'माफ गर्नुहोस्, फेरि भन्नुहोस्।',
@@ -86,6 +91,50 @@ class Phrases {
     (VoiceLang.ne, _) => side,
     (_, _) => '${side[0].toUpperCase()}${side.substring(1)} side.',
   };
+}
+
+/// At most one note-name phrase per [gap] (phone test 2: the voice was "too responsive").
+/// A phrase offered inside the gap waits; when the gap is over only the LATEST waiting phrase is said,
+/// so quick changes (hand moving, note half in view) never queue up. A phrase is never said twice in a row.
+class PhraseGate {
+  final Duration gap;
+  String? _last;
+  String? _pending;
+  DateTime? _lastAt;
+
+  PhraseGate({this.gap = const Duration(milliseconds: 3000)});
+
+  /// Returns the phrase to say now, or null (then it waits for [tick]).
+  String? offer(String text, DateTime now) {
+    if (text == _last) {
+      _pending = null;
+      return null;
+    }
+    if (_lastAt == null || now.difference(_lastAt!) >= gap) return _say(text, now);
+    _pending = text;
+    return null;
+  }
+
+  /// Call on every frame; returns a waiting phrase once the gap is over.
+  String? tick(DateTime now) {
+    final p = _pending;
+    if (p == null || _lastAt == null || now.difference(_lastAt!) < gap) return null;
+    return _say(p, now);
+  }
+
+  /// Something else was said (verdict, side change): keep the gap from it, forget what was waiting.
+  void spokeElsewhere(DateTime now) {
+    _lastAt = now;
+    _pending = null;
+    _last = null;
+  }
+
+  String _say(String text, DateTime now) {
+    _last = text;
+    _lastAt = now;
+    _pending = null;
+    return text;
+  }
 }
 
 /// Kind of announcement, so the caller can pick a matching vibration.
