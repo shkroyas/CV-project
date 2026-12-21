@@ -7,10 +7,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.11" }
-      - run: pip install opencv-python-headless numpy
+      - run: pip install opencv-python-headless numpy fastapi python-multipart httpx
       - run: python tests/test_make_env.py
       - run: python tests/test_train_paths.py
       - run: python tests/test_robustness.py
+      - run: python tests/test_denom.py
+      - run: python tests/test_api.py
       - run: python tests/test_pipeline_synthetic.py
   app:
     runs-on: ubuntu-latest
