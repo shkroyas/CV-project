@@ -38,6 +38,8 @@ def main():
     registry = json.loads(reg_path.read_text()) if reg_path.exists() else {}
     registry["decision"] = cfg["decision"]
     registry["note_aspect"] = cfg.get("note_aspect", 2.13)
+    # ours: the app starts the check on this side (phone-like test: back 0.87 vs front 0.70, docs/phone_test.md)
+    registry["start_side"] = {k: d["start_side"] for k, d in cfg["denominations"].items() if d.get("start_side")}
     models = {m["id"]: m for m in registry.get("models", [])}
 
     for side in ("front", "back"):
