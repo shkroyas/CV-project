@@ -16,7 +16,7 @@ import json
 import shutil
 from pathlib import Path
 
-from common import MOBILE_MODELS as APP_MODELS, RUNS, WORK, class_names, features_for, load_config, model_id, run_name, write_json
+from common import MOBILE_MODELS as APP_MODELS, content_name, RUNS, WORK, class_names, features_for, load_config, model_id, run_name, write_json
 
 
 def main():
@@ -28,6 +28,7 @@ def main():
     ap.add_argument("--format", default="litert", choices=["litert", "tflite", "onnx"],
                     help="litert = what the Ultralytics Flutter plugin >=0.8 expects (needs ultralytics>=8.4.142); "
                          "tflite = older plugin versions")
+    ap.add_argument("--aug", default="", choices=["", "robust", "scene", "strong"], help="picks the run trained with this preset")
     ap.add_argument("--int8", action="store_true", help="int8 TFLite (faster on older phones, small accuracy cost)")
     a = ap.parse_args()
 
@@ -37,10 +38,12 @@ def main():
     registry = json.loads(reg_path.read_text()) if reg_path.exists() else {}
     registry["decision"] = cfg["decision"]
     registry["note_aspect"] = cfg.get("note_aspect", 2.13)
+    # ours: the app starts the check on this side (phone-like test: back 0.87 vs front 0.70, docs/phone_test.md)
+    registry["start_side"] = {k: d["start_side"] for k, d in cfg["denominations"].items() if d.get("start_side")}
     models = {m["id"]: m for m in registry.get("models", [])}
 
     for side in ("front", "back"):
-        run = run_name(a.denom, side, a.arch, a.imgsz, a.epochs)
+        run = run_name(a.denom, side, a.arch, a.imgsz, a.epochs, a.aug)
         w = RUNS / run / "weights" / "best.pt"
         if not w.exists():
             print(f"[{side}] {w} not found — skipped")
@@ -61,12 +64,14 @@ def main():
             out = Path(model.export(format="onnx", imgsz=a.imgsz, opset=12, simplify=True))
         mid = model_id(a.denom, side)
         ext = "onnx" if a.format == "onnx" else "tflite"
-        dst = APP_MODELS / f"{mid}.{ext}"
+        for old in APP_MODELS.glob(f"{mid}*.{ext}"):  # one model per side in the app
+            old.unlink()
+        dst = APP_MODELS / content_name(mid, out, ext)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(out, dst)
         models[mid] = {
             "id": mid, "denom": a.denom, "label": cfg["denominations"][a.denom]["label"], "side": side,
-            "file": f"assets/models/{mid}.{ext}", "format": a.format, "imgsz": a.imgsz,
+            "file": f"assets/models/{dst.name}", "format": a.format, "imgsz": a.imgsz,
             "task": "segment" if "seg" in a.arch else "detect",
             "classes": class_names(a.denom, side, cfg), "features": features_for(a.denom, side, cfg),
             "source_run": run,

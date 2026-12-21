@@ -43,6 +43,13 @@ SPLIT_ALIASES = {"train": "train", "training": "train", "test": "test", "testing
                  "val": "val", "valid": "val", "validation": "val"}
 
 
+def content_name(stem: str, model_file: Path, ext: str) -> str:
+    """<stem>-<first 8 hex of sha256>.<ext>. The app (ultralytics_yolo 0.8.2) keeps its own copy of each asset model
+    by file name, so an updated model must get a new name or installed apps keep running the old one."""
+    import hashlib
+    return f"{stem}-{hashlib.sha256(Path(model_file).read_bytes()).hexdigest()[:8]}.{ext}"
+
+
 def load_config() -> dict:
     return json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
 

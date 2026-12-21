@@ -29,7 +29,8 @@
           "iridescent_ink",
           "denomination_numeral"
         ]
-      }
+      },
+      "start_side": "back"
     }
   },
   "denomination_classifier": {
