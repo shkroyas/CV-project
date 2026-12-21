@@ -68,3 +68,32 @@ Dart parser expects `classIndex`/`className`, Android sends `class`/`name`). The
 `make denom-export` writes `mobile/assets/models/denom_cls.tflite` and adds a `"classifier"` block to
 `models.json`: the classes, a label and denomination key per class (from `config/features.json`) and the
 thresholds above.
+
+## Results (Colab L4, 21 Dec 2026)
+
+W&B run `denom_yolo11n-cls` (project `notecheck-runs`). Trained in 13 min. Best val top-1 0.998.
+**Test top-1 0.999 on 973 images** (one error: a Rs 100 read as Rs 50).
+
+| class | test accuracy |
+|---|---|
+| five | 1.000 |
+| ten | 1.000 |
+| twenty | 1.000 |
+| fifty | 1.000 |
+| hundred | 0.994 |
+| fivehundred | 1.000 |
+| thousand | 1.000 |
+
+Same test images with the s09 phone-photo corruptions:
+
+| clean | blur | motion blur | dark | bright | noise | JPEG | tilt 10° | perspective |
+|---|---|---|---|---|---|---|---|---|
+| 0.999 | 0.996 | 0.990 | 0.995 | 0.997 | 0.998 | 1.000 | 1.000 | 1.000 |
+
+**How to read this.** These numbers are on the dataset's own test split. Its photos come from the same capture
+sessions, notes and backgrounds as the training photos, even after the leakage guard. So they show the model
+separates the 7 notes in this dataset, not how well it works on a new phone in new light. The honest number for
+the report is a phone test: show each note to the app (`flutter run --release`) and count correct names out of
+N tries per note. The classifier also has no "no note" class (see the app flow above).
+
+Phone model: `denom_cls.tflite`, LiteRT float32, 224 px, 6.2 MB.
