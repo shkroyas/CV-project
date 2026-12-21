@@ -316,20 +316,28 @@ class _CheckScreenState extends State<CheckScreen> {
                 label: _identifying
                     ? 'Camera. Hold a note about 20 centimetres in front of the phone.'
                     : 'Camera. Point the phone at the $_side of the note, about 20 centimetres away.',
-                child: YOLOView(
-                  modelPath: _initialModelPath,
-                  task: cfg.classifier == null ? _taskOf(_model) : _task(cfg.classifier!.task),
-                  controller: _controller,
-                  confidenceThreshold: cfg.decision.confThreshold,
-                  // onStreamingData, not onResult: classify results never reach onResult (lib/stream_parse.dart)
-                  streamingConfig: const YOLOStreamingConfig(),
-                  onStreamingData: _onStream,
-                  onModelError: (e, path, _) {
-                    if (mounted) {
-                      ScaffoldMessenger.of(context)
-                          .showSnackBar(SnackBar(content: Text('Model error ($path): $e')));
-                    }
-                  },
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    YOLOView(
+                      modelPath: _initialModelPath,
+                      task: cfg.classifier == null ? _taskOf(_model) : _task(cfg.classifier!.task),
+                      controller: _controller,
+                      confidenceThreshold: cfg.decision.confThreshold,
+                      // onStreamingData, not onResult: classify results never reach onResult (lib/stream_parse.dart)
+                      streamingConfig: const YOLOStreamingConfig(),
+                      onStreamingData: _onStream,
+                      onModelError: (e, path, _) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context)
+                              .showSnackBar(SnackBar(content: Text('Model error ($path): $e')));
+                        }
+                      },
+                    ),
+                    // Where to hold the note (ours): the front/back models work best when the note fills
+                    // most of the frame width, upright, as in their training images.
+                    if (!_identifying) const IgnorePointer(child: _NoteFrame()),
+                  ],
                 ),
               ),
             ),
@@ -545,4 +553,38 @@ class _CheckScreenState extends State<CheckScreen> {
       ),
     );
   }
+}
+
+/// Note-shaped outline (aspect 2.13, 90 % of the width) with a short hint, shown during the Rs 1000 check.
+class _NoteFrame extends StatelessWidget {
+  const _NoteFrame();
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final w = c.maxWidth * 0.9;
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: w,
+              height: w / 2.13,
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white70, width: 3),
+                borderRadius: BorderRadius.circular(8),
+              ),
+            ),
+            const SizedBox(height: 8),
+            const ExcludeSemantics(
+              child: Text(
+                'Fit the note inside the frame, upright',
+                style: TextStyle(color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
+              ),
+            ),
+          ],
+        ),
+      );
+    },
+  );
 }
