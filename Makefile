@@ -15,7 +15,7 @@ $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),,$(eval $(v) := $$(_shell_$(v)))))
 $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),$(eval export $(v)),$(eval unexport $(v))))
 SRCARG = $(if $(SRC),--src $(SRC),)
 
-.PHONY: env denom-data denom-train denom-eval api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+.PHONY: env denom-data denom-train denom-eval denom-export api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
 
 help:            ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(firstword $(MAKEFILE_LIST)) | sed 's/:.*##/\t/'
@@ -54,6 +54,9 @@ denom-train:     ## D2 ours: train + evaluate the YOLO11n-cls denomination class
 	cd pipeline && $(PY) d02_denom_train.py $(if $(BATCH),--batch $(BATCH),)
 denom-eval:      ## D2 ours: evaluate the denomination classifier only
 	cd pipeline && $(PY) d02_denom_train.py --eval-only
+denom-export:    ## D3 ours: classifier -> mobile/assets/models/denom_cls.tflite + "classifier" in models.json
+	cd pipeline && $(PY) d03_denom_export.py
+
 api-run:         ## NoteCheck API on http://localhost:8000 (docs at /docs)
 	$(PY) -m uvicorn api.app:app_from_env --factory --host 0.0.0.0 --port 8000
 api-docker:      ## build + run the API in Docker (mounts the work folder for the models)

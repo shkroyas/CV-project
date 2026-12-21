@@ -31,5 +31,43 @@
         ]
       }
     }
+  },
+  "denomination_classifier": {
+    "_comment": "Ours, not in the paper. Note classifier (Roboflow 'money detection', CC BY 4.0). Class names = dataset folders. A class whose name is some denomination's classifier_label gets that note's genuine/fake check in the app; the rest are only named. min_conf/votes/window: a value counts when one class with conf >= min_conf wins votes of the last window frames (our choice).",
+    "run": "denom_yolo11n-cls",
+    "imgsz": 224,
+    "min_conf": 0.6,
+    "window": 5,
+    "votes": 4,
+    "classes": {
+      "five": {
+        "label": "Rs 5",
+        "value": 5
+      },
+      "ten": {
+        "label": "Rs 10",
+        "value": 10
+      },
+      "twenty": {
+        "label": "Rs 20",
+        "value": 20
+      },
+      "fifty": {
+        "label": "Rs 50",
+        "value": 50
+      },
+      "hundred": {
+        "label": "Rs 100",
+        "value": 100
+      },
+      "fivehundred": {
+        "label": "Rs 500",
+        "value": 500
+      },
+      "thousand": {
+        "label": "Rs 1000",
+        "value": 1000
+      }
+    }
   }
 }

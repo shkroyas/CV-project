@@ -24,7 +24,30 @@ def note(seed):
     return img
 
 
+def check_export_entry() -> None:
+    """models.json "classifier" block: class order from the model, labels/values/denom from config."""
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    from d03_denom_export import classifier_entry
+    from common import load_config
+    cfg = load_config()
+    names = {0: "fifty", 1: "five", 2: "fivehundred", 3: "hundred", 4: "ten", 5: "thousand", 6: "twenty"}
+    e = classifier_entry(names, cfg, fmt="litert", imgsz=224, run="denom_yolo11n-cls")
+    assert e["task"] == "classify" and e["file"] == "assets/models/denom_cls.tflite" and e["imgsz"] == 224
+    assert [c["name"] for c in e["classes"]] == list(names.values())
+    by = {c["name"]: c for c in e["classes"]}
+    assert by["thousand"] == {"name": "thousand", "label": "Rs 1000", "value": 1000, "denom": "rs1000"}, by["thousand"]
+    assert by["five"]["denom"] is None and by["five"]["value"] == 5
+    assert 0 < e["min_conf"] < 1 and 0 < e["votes"] <= e["window"]
+    try:
+        classifier_entry({0: "thousand", 1: "two"}, cfg, fmt="litert", imgsz=224, run="x")
+        raise AssertionError("unknown class must fail")
+    except SystemExit:
+        pass
+    print("denom export entry OK")
+
+
 def main() -> None:
+    check_export_entry()
     tmp = Path(tempfile.mkdtemp(prefix="notecheck_denom_"))
     src = tmp / "export"
     imgs = {}
