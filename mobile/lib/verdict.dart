@@ -24,11 +24,11 @@ class Decision {
   });
 
   factory Decision.fromJson(Map<String, dynamic> j) => Decision(
-    confThreshold: (j['conf_threshold'] as num?)?.toDouble() ?? 0.35,
-    minFeatures: (j['min_features'] as num?)?.toInt() ?? 2,
-    fakeRatioThreshold: (j['fake_ratio_threshold'] as num?)?.toDouble() ?? 0.5,
-    smoothingFrames: (j['smoothing_frames'] as num?)?.toInt() ?? 5,
-  );
+        confThreshold: (j['conf_threshold'] as num?)?.toDouble() ?? 0.35,
+        minFeatures: (j['min_features'] as num?)?.toInt() ?? 2,
+        fakeRatioThreshold: (j['fake_ratio_threshold'] as num?)?.toDouble() ?? 0.5,
+        smoothingFrames: (j['smoothing_frames'] as num?)?.toInt() ?? 5,
+      );
 }
 
 enum Verdict { genuine, fake, uncertain }
@@ -64,10 +64,7 @@ class NoteVerdict {
 ///   FAKE if fakeScore / (fakeScore + genuineScore) >= fakeRatioThreshold,
 ///   GENUINE otherwise.
 NoteVerdict noteVerdict(
-  List<Detection> detections,
-  List<String> expectedFeatures,
-  Decision decision,
-) {
+    List<Detection> detections, List<String> expectedFeatures, Decision decision) {
   final best = <String, FeatureResult>{};
   for (final d in detections) {
     if (d.confidence < decision.confThreshold) continue;
@@ -85,10 +82,7 @@ NoteVerdict noteVerdict(
     if (r.auth == 'fake') fake += r.conf;
     if (r.auth == 'genuine') gen += r.conf;
   }
-  final missing = [
-    for (final f in expectedFeatures)
-      if (!best.containsKey(f)) f,
-  ];
+  final missing = [for (final f in expectedFeatures) if (!best.containsKey(f)) f];
 
   Verdict verdict;
   double? ratio;

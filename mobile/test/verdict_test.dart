@@ -18,15 +18,11 @@ void main() {
   ];
 
   test('two features, fake outweighs genuine -> FAKE, ratio 0.6', () {
-    final v = noteVerdict(
-      const [
-        Detection('security_thread_fake', 0.9),
-        Detection('watermark_genuine', 0.6),
-        Detection('watermark_fake', 0.3), // below threshold, ignored
-      ],
-      front,
-      dec,
-    );
+    final v = noteVerdict(const [
+      Detection('security_thread_fake', 0.9),
+      Detection('watermark_genuine', 0.6),
+      Detection('watermark_fake', 0.3), // below threshold, ignored
+    ], front, dec);
     expect(v.verdict, Verdict.fake);
     expect(v.fakeRatio, closeTo(0.6, 1e-6));
   });
@@ -38,15 +34,11 @@ void main() {
   });
 
   test('genuine outweighs fake -> GENUINE', () {
-    final v = noteVerdict(
-      const [
-        Detection('security_thread_genuine', 0.9),
-        Detection('watermark_genuine', 0.8),
-        Detection('emboss_fake', 0.5),
-      ],
-      front,
-      dec,
-    );
+    final v = noteVerdict(const [
+      Detection('security_thread_genuine', 0.9),
+      Detection('watermark_genuine', 0.8),
+      Detection('emboss_fake', 0.5),
+    ], front, dec);
     expect(v.verdict, Verdict.genuine);
     expect(v.fakeRatio, closeTo(0.5 / 2.2, 1e-6));
     expect(v.missing, ['see_through_register', 'braille_mark', 'denomination_numeral']);
