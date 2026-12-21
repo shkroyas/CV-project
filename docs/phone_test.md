@@ -16,6 +16,19 @@ not carry over to the live camera:
 So the 0.92–1.00 note accuracy in `results_rs1000.md` holds for **cropped** notes only. `make scenes-eval`
 gives the number for phone-like frames, before and after training with scenes.
 
+## Phone-like test scenes: before (Colab L4, 21 Dec 2026)
+
+`make scenes-eval EPOCHS=100`: the same 40 test notes per side, once cropped (as in `results_rs1000.md`) and
+3 phone-like scenes each (120 per side, backgrounds from Imagenette *val*, never used for training).
+Cells: note accuracy (fake caught / genuine flagged fake / uncertain).
+
+| run (paper setup, 100 epochs) | cropped test | phone-like test |
+|---|---|---|
+| rs1000_front_yolov8n-seg-e100 | 1.00 (1.00 / 0.00 / 0.00) | **0.37** (0.42 / 0.38 / 0.35) |
+| rs1000_back_yolov8n-seg-e100 | 1.00 (1.00 / 0.00 / 0.00) | **0.22** (0.32 / 0.18 / 0.67) |
+
+This matches what we saw on the phone: on phone-like frames the verdict is close to chance.
+
 ## Protocol (do it the same way each time)
 
 Release build (`flutter build apk --release`), phone 20 cm above the note, indoor light, plain table.
