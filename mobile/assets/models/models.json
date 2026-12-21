@@ -73,7 +73,7 @@
   ],
   "classifier": {
     "id": "denom_cls",
-    "file": "assets/models/denom_cls.tflite",
+    "file": "assets/models/denom_cls-be3f04fe.tflite",
     "format": "litert",
     "imgsz": 224,
     "task": "classify",
