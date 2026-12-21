@@ -400,10 +400,9 @@ void main() {
     expect(notes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
     expect(c.classes.where((n) => n.none).map((n) => n.name), ['none']); // v2: "no note" class
     expect(c.classes.where((n) => n.multiple).map((n) => n.name), ['multiple']); // v3
-    expect(
-      shipped.firstSide('rs1000'),
-      'back',
-    ); // back model is the reliable one (docs/phone_test.md)
+    // first-build Rs 1000 check restored on request (21 Dec): original models, front first, shared rule
+    expect(shipped.firstSide('rs1000'), 'front');
+    expect((shipped.phoneRule.minFeaturesForFake, shipped.phoneRule.minFakeRatio), (2, 0.5));
     for (final m in shipped.models) {
       expect(File(m.file).existsSync(), isTrue, reason: m.file);
     }

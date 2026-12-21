@@ -3,7 +3,9 @@
     "conf_threshold": 0.35,
     "min_features": 2,
     "fake_ratio_threshold": 0.5,
-    "smoothing_frames": 5
+    "smoothing_frames": 5,
+    "app_min_features_fake": 2,
+    "app_fake_ratio": 0.5
   },
   "note_aspect": 2.13,
   "models": [
@@ -12,7 +14,7 @@
       "denom": "rs1000",
       "label": "Rs 1000",
       "side": "back",
-      "file": "assets/models/rs1000_back-b97e6216.tflite",
+      "file": "assets/models/rs1000_back-582ed9b9.tflite",
       "format": "litert",
       "imgsz": 640,
       "task": "segment",
@@ -35,14 +37,14 @@
         "iridescent_ink",
         "denomination_numeral"
       ],
-      "source_run": "rs1000_back_yolov8n-seg-e100-scene"
+      "source_run": "rs1000_back_yolov8n-seg-e100"
     },
     {
       "id": "rs1000_front",
       "denom": "rs1000",
       "label": "Rs 1000",
       "side": "front",
-      "file": "assets/models/rs1000_front-e308a297.tflite",
+      "file": "assets/models/rs1000_front-dc1dd25a.tflite",
       "format": "litert",
       "imgsz": 640,
       "task": "segment",
@@ -68,7 +70,7 @@
         "emboss",
         "denomination_numeral"
       ],
-      "source_run": "rs1000_front_yolov8n-seg-e100-scene"
+      "source_run": "rs1000_front_yolov8n-seg-e100"
     }
   ],
   "classifier": {
@@ -155,8 +157,5 @@
       }
     ],
     "source_run": "denom_yolo11n-cls-v3"
-  },
-  "start_side": {
-    "rs1000": "back"
   }
 }
