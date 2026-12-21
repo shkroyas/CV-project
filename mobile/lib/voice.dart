@@ -47,6 +47,22 @@ class Phrases {
     };
   }
 
+  static String notUnderstood(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Sorry, say that again.',
+    VoiceLang.ne => 'माफ गर्नुहोस्, फेरि भन्नुहोस्।',
+  };
+
+  /// "front" / "back" said while no checkable note is in view.
+  static String noSide(VoiceLang lang, List<int> checked) {
+    final v = checked.isEmpty
+        ? ''
+        : (lang == VoiceLang.ne ? devanagari(checked.first) : '${checked.first}');
+    return switch (lang) {
+      VoiceLang.en => 'Show a $v rupee note first.',
+      VoiceLang.ne => 'पहिले $v को नोट देखाउनुहोस्।',
+    };
+  }
+
   static String showNote(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Show a note.',
     VoiceLang.ne => 'नोट देखाउनुहोस्।',
@@ -151,7 +167,10 @@ class VoiceGuide {
 
   Future<void> _applyLang() => _tts.setLanguage(lang == VoiceLang.ne ? 'ne-NP' : 'en-US');
 
+  String? lastText; // for the "repeat" command
+
   Future<void> say(String text) async {
+    lastText = text;
     if (!enabled) return;
     await _tts.stop(); // newest information wins; don't queue stale verdicts
     await _tts.speak(text);
@@ -184,6 +203,9 @@ class VoiceGuide {
         await HapticFeedback.selectionClick();
     }
   }
+
+  /// Before listening for a command: the app must not hear its own voice.
+  Future<void> stop() => _tts.stop();
 
   Future<void> dispose() => _tts.stop();
 }

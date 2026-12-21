@@ -37,6 +37,7 @@ dependencies:
   cupertino_icons: ^1.0.8
   ultralytics_yolo: ^0.8.2
   flutter_tts: ^4.2.5
+  speech_to_text: ^7.5.0
 
 dev_dependencies:
   flutter_test:
