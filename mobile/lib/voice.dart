@@ -35,20 +35,15 @@ class Phrases {
     String side = 'front',
   }) {
     final v = lang == VoiceLang.ne ? devanagari(n.value) : '${n.value}';
-    final list = checked
-        .map((c) => lang == VoiceLang.ne ? devanagari(c) : '$c')
-        .join(lang == VoiceLang.ne ? ' र ' : ' and ');
     return switch ((lang, checkable)) {
       (VoiceLang.en, true) =>
         side == 'front' ? '$v rupees. Checking front side.' : '$v rupees. Show the $side side.',
-      (VoiceLang.en, false) =>
-        checked.isEmpty ? '$v rupees.' : '$v rupees. Fake check only for $list rupee notes.',
+      (VoiceLang.en, false) => 'This is a $v rupee note.',
       (VoiceLang.ne, true) =>
         side == 'front'
             ? '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।'
             : '$v रुपैयाँ। पछाडिको पाटो देखाउनुहोस्।',
-      (VoiceLang.ne, false) =>
-        checked.isEmpty ? '$v रुपैयाँ।' : '$v रुपैयाँ। नक्कली जाँच $list को नोटमा मात्र।',
+      (VoiceLang.ne, false) => 'यो $v रुपैयाँको नोट हो।',
     };
   }
 
@@ -80,8 +75,9 @@ class Phrases {
 
   /// A note we can check was named: tell how to start the check (it never starts by itself).
   static String offerCheck(VoiceLang lang, NoteClass n) => switch (lang) {
-    VoiceLang.en => '${n.value} rupees. To check it, say check, or tap Check.',
-    VoiceLang.ne => '${devanagari(n.value)} रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।',
+    VoiceLang.en => 'This is a ${n.value} rupee note. To check it, say check, or tap Check.',
+    VoiceLang.ne =>
+      'यो ${devanagari(n.value)} रुपैयाँको नोट हो। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।',
   };
 
   static String askScan(VoiceLang lang) => switch (lang) {
@@ -168,7 +164,8 @@ enum Cue { genuine, fake, holdSteady, flip }
 /// The verdict is already a 5-frame majority vote (VerdictSmoother); this adds a time-based guard on top.
 class VoiceAnnouncer {
   final Duration settle;
-  final Duration fakeSettle; // FAKE must hold this long (>= settle): a wrong "fake" is the worst error
+  final Duration
+  fakeSettle; // FAKE must hold this long (>= settle): a wrong "fake" is the worst error
   final Duration minGap;
   final Duration reminder;
 

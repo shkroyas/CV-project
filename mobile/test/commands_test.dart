@@ -83,8 +83,8 @@ void main() {
 
   test('Rs 1000 named: the app offers the check', () {
     const n = NoteClass(name: 'thousand', label: 'Rs 1000', value: 1000, denom: 'rs1000');
-    expect(Phrases.offerCheck(VoiceLang.en, n), '1000 rupees. To check it, say check, or tap Check.');
-    expect(Phrases.offerCheck(VoiceLang.ne, n), '१००० रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।');
+    expect(Phrases.offerCheck(VoiceLang.en, n), 'This is a 1000 rupee note. To check it, say check, or tap Check.');
+    expect(Phrases.offerCheck(VoiceLang.ne, n), 'यो १००० रुपैयाँको नोट हो। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।');
   });
 
   test('scan phrases', () {

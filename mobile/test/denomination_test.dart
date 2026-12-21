@@ -347,7 +347,7 @@ void main() {
     test('English', () {
       expect(
         Phrases.note(VoiceLang.en, five, checkable: false, checked: [1000]),
-        '5 rupees. Fake check only for 1000 rupee notes.',
+        'This is a 5 rupee note.',
       );
       expect(
         Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000]),
@@ -371,7 +371,7 @@ void main() {
       );
       expect(
         Phrases.note(VoiceLang.ne, five, checkable: false, checked: [1000]),
-        '५ रुपैयाँ। नक्कली जाँच १००० को नोटमा मात्र।',
+        'यो ५ रुपैयाँको नोट हो।',
       );
     });
   });
