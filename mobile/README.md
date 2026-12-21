@@ -27,6 +27,16 @@ One screen only.
 - Class names come from the model metadata: `<feature>_genuine` / `<feature>_fake`.
 - Disclaimer line at the bottom: student prototype, not an official check.
 
+## Note value first (ours, not in the paper; spec in `docs/denomination.md`)
+- If `models.json` has a `"classifier"` block (from `make denom-export`), the app starts in **identify** mode with
+  `denom_cls.tflite`: it names any note from Rs 5 to Rs 1000 on screen and by voice ("500 rupees").
+- A value counts when one class with confidence ≥ `min_conf` wins `votes` of the last `window` frames (0.6, 4 of 5).
+- A note with front/back models in `models.json` (today only Rs 1000) switches to the genuine/fake check by itself.
+  **New note**, or 10 s with no security feature in view, goes back to identify. Other notes are only named.
+- Without a classifier block the app behaves as before (denomination dropdown, check only).
+- Results come through `onStreamingData` (`lib/stream_parse.dart`): in `ultralytics_yolo` 0.8.2 classify results
+  never reach `onResult`. Logic is in `lib/denomination.dart`, tested in `test/denomination_test.dart`.
+
 ## Speed budget ("almost real-time")
 Target **≥ 10 FPS (≤ 100 ms/frame)** on the slowest phone either of you will demo on, in `flutter run --release`
 (debug mode is several times slower — never measure speed in debug).

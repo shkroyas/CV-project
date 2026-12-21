@@ -70,5 +70,60 @@
       ],
       "source_run": "rs1000_front_yolov8n-seg-e100"
     }
-  ]
+  ],
+  "classifier": {
+    "id": "denom_cls",
+    "file": "assets/models/denom_cls.tflite",
+    "format": "litert",
+    "imgsz": 224,
+    "task": "classify",
+    "min_conf": 0.6,
+    "window": 5,
+    "votes": 4,
+    "classes": [
+      {
+        "name": "fifty",
+        "label": "Rs 50",
+        "value": 50,
+        "denom": null
+      },
+      {
+        "name": "five",
+        "label": "Rs 5",
+        "value": 5,
+        "denom": null
+      },
+      {
+        "name": "fivehundred",
+        "label": "Rs 500",
+        "value": 500,
+        "denom": null
+      },
+      {
+        "name": "hundred",
+        "label": "Rs 100",
+        "value": 100,
+        "denom": null
+      },
+      {
+        "name": "ten",
+        "label": "Rs 10",
+        "value": 10,
+        "denom": null
+      },
+      {
+        "name": "thousand",
+        "label": "Rs 1000",
+        "value": 1000,
+        "denom": "rs1000"
+      },
+      {
+        "name": "twenty",
+        "label": "Rs 20",
+        "value": 20,
+        "denom": null
+      }
+    ],
+    "source_run": "denom_yolo11n-cls"
+  }
 }

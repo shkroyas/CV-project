@@ -1,0 +1,244 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:notecheck/denomination.dart';
+import 'package:notecheck/models_config.dart';
+import 'package:notecheck/stream_parse.dart';
+import 'package:notecheck/voice.dart';
+
+// models.json as written by pipeline/d03_denom_export.py (classes in model order) + s07_export.py.
+final _json = jsonEncode({
+  'decision': {
+    'conf_threshold': 0.35,
+    'min_features': 2,
+    'fake_ratio_threshold': 0.5,
+    'smoothing_frames': 5,
+  },
+  'models': [
+    {
+      'id': 'rs1000_front',
+      'denom': 'rs1000',
+      'label': 'Rs 1000',
+      'side': 'front',
+      'file': 'assets/models/rs1000_front.tflite',
+      'task': 'segment',
+      'features': ['watermark', 'emboss'],
+    },
+    {
+      'id': 'rs1000_back',
+      'denom': 'rs1000',
+      'label': 'Rs 1000',
+      'side': 'back',
+      'file': 'assets/models/rs1000_back.tflite',
+      'task': 'segment',
+      'features': ['watermark'],
+    },
+  ],
+  'classifier': {
+    'id': 'denom_cls',
+    'file': 'assets/models/denom_cls.tflite',
+    'task': 'classify',
+    'imgsz': 224,
+    'min_conf': 0.6,
+    'window': 5,
+    'votes': 4,
+    'classes': [
+      {'name': 'fifty', 'label': 'Rs 50', 'value': 50, 'denom': null},
+      {'name': 'five', 'label': 'Rs 5', 'value': 5, 'denom': null},
+      {'name': 'fivehundred', 'label': 'Rs 500', 'value': 500, 'denom': null},
+      {'name': 'thousand', 'label': 'Rs 1000', 'value': 1000, 'denom': 'rs1000'},
+    ],
+  },
+});
+
+void main() {
+  final cfg = ModelsConfig.fromJsonString(_json);
+  final cls = cfg.classifier!;
+  final t0 = DateTime(2026, 12, 21, 10);
+  DateTime at(int ms) => t0.add(Duration(milliseconds: ms));
+
+  group('models.json classifier block', () {
+    test('parses classes, thresholds and which notes have a fake check', () {
+      expect(cls.file, 'assets/models/denom_cls.tflite');
+      expect(cls.task, 'classify');
+      expect((cls.minConf, cls.window, cls.votes), (0.6, 5, 4));
+      expect(cls.byName('thousand')!.denom, 'rs1000');
+      expect(cls.byName('five')!.value, 5);
+      expect(cls.byName('twenty'), isNull);
+      expect(cfg.hasCheck('rs1000'), isTrue);
+      expect(cfg.hasCheck('rs500'), isFalse);
+    });
+
+    test('an older models.json without a classifier still loads', () {
+      final old = ModelsConfig.fromJsonString(jsonEncode({'models': []}));
+      expect(old.classifier, isNull);
+    });
+  });
+
+  group('DenomTracker (4 of the last 5 frames at conf >= 0.6)', () {
+    test('a value counts only after enough confident votes', () {
+      final t = DenomTracker.of(cls);
+      expect(t.add('fifty', 0.9), isNull);
+      expect(t.add('fifty', 0.9), isNull);
+      expect(t.add('fifty', 0.9), isNull);
+      expect(t.add('fifty', 0.9), 'fifty');
+    });
+
+    test('low-confidence frames do not vote', () {
+      final t = DenomTracker.of(cls);
+      for (var i = 0; i < 10; i++) {
+        expect(t.add('thousand', 0.4), isNull);
+      }
+    });
+
+    test('a one-frame flicker does not change the value', () {
+      final t = DenomTracker.of(cls);
+      for (var i = 0; i < 5; i++) {
+        t.add('fifty', 0.9);
+      }
+      expect(t.add('five', 0.95), 'fifty');
+      expect(t.add('fifty', 0.9), 'fifty');
+    });
+
+    test('no result (empty frame) counts as no vote', () {
+      final t = DenomTracker.of(cls);
+      for (var i = 0; i < 4; i++) {
+        t.add('fifty', 0.9);
+      }
+      expect(t.add(null, 0), 'fifty'); // still 4 of 5
+      expect(t.add(null, 0), isNull);
+    });
+  });
+
+  group('NoteFlow', () {
+    NoteFlow flow() => NoteFlow(cfg);
+
+    void show(NoteFlow f, String name, List<FlowEvent?> out, {int from = 0}) {
+      for (var i = 0; i < 5; i++) {
+        out.add(f.onClassified(name, 0.9, at(from + i * 70)));
+      }
+    }
+
+    test('a note that cannot be checked is named once, and the app stays in identify', () {
+      final f = flow();
+      final events = <FlowEvent?>[];
+      show(f, 'fivehundred', events);
+      show(f, 'fivehundred', events, from: 400);
+      final named = events.whereType<NamedNote>().toList();
+      expect(named, hasLength(1));
+      expect(named.single.note.label, 'Rs 500');
+      expect(named.single.checkable, isFalse);
+      expect(f.mode, FlowMode.identify);
+    });
+
+    test('Rs 1000 switches to the front check', () {
+      final f = flow();
+      final events = <FlowEvent?>[];
+      show(f, 'thousand', events);
+      final start = events.whereType<StartCheck>().single;
+      expect(start.denom, 'rs1000');
+      expect(start.side, 'front');
+      expect(f.mode, FlowMode.check);
+      // classifier frames that arrive after the switch are ignored
+      expect(f.onClassified('fifty', 0.99, at(1000)), isNull);
+    });
+
+    test('after 10 s with no security feature in view it goes back to identify', () {
+      final f = flow();
+      show(f, 'thousand', <FlowEvent?>[]);
+      expect(f.onCheckFrame(2, at(1000)), isNull); // features seen
+      expect(f.onCheckFrame(0, at(5000)), isNull);
+      expect(f.onCheckFrame(0, at(10900)), isNull); // 9.9 s since last feature
+      expect(f.onCheckFrame(0, at(11100)), isA<BackToIdentify>());
+      expect(f.mode, FlowMode.identify);
+    });
+
+    test('New note goes back to identify, and the same value is named again', () {
+      final f = flow();
+      final events = <FlowEvent?>[];
+      show(f, 'fifty', events);
+      f.newNote();
+      show(f, 'fifty', events, from: 2000);
+      expect(events.whereType<NamedNote>(), hasLength(2));
+    });
+  });
+
+  group('stream parsing (ultralytics_yolo onStreamingData)', () {
+    test('classify payload uses class/name keys', () {
+      final r = parseStream({
+        'detections': [
+          {'class': 3, 'name': 'thousand', 'confidence': 0.87, 'top5': []},
+        ],
+        'fps': 21.5,
+        'processingTimeMs': 31.0,
+      });
+      expect(r.detections.single.className, 'thousand');
+      expect(r.detections.single.confidence, closeTo(0.87, 1e-9));
+      expect(r.fps, 21.5);
+      expect(r.ms, 31.0);
+    });
+
+    test('segment payload uses classIndex/className keys', () {
+      final r = parseStream({
+        'detections': [
+          {'classIndex': 0, 'className': 'watermark_genuine', 'confidence': 0.7},
+          {'bad': 1},
+        ],
+      });
+      expect(r.detections.map((d) => d.className), ['watermark_genuine']);
+      expect(r.fps, isNull);
+    });
+
+    test('top1 picks the most confident result, or null when empty', () {
+      expect(parseStream({'detections': []}).top1, isNull);
+      final r = parseStream({
+        'detections': [
+          {'name': 'five', 'confidence': 0.3},
+          {'name': 'ten', 'confidence': 0.6},
+        ],
+      });
+      expect(r.top1!.className, 'ten');
+    });
+  });
+
+  group('phrases', () {
+    const five = NoteClass(name: 'five', label: 'Rs 5', value: 5, denom: null);
+    const thousand = NoteClass(name: 'thousand', label: 'Rs 1000', value: 1000, denom: 'rs1000');
+
+    test('English', () {
+      expect(
+        Phrases.note(VoiceLang.en, five, checkable: false, checked: [1000]),
+        '5 rupees. Fake check only for 1000 rupee notes.',
+      );
+      expect(
+        Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000]),
+        '1000 rupees. Checking front side.',
+      );
+      expect(Phrases.showNote(VoiceLang.en), 'Show a note.');
+    });
+
+    test('Nepali uses Devanagari digits', () {
+      expect(
+        Phrases.note(VoiceLang.ne, thousand, checkable: true, checked: [1000]),
+        '१००० रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
+      );
+      expect(
+        Phrases.note(VoiceLang.ne, five, checkable: false, checked: [1000]),
+        '५ रुपैयाँ। नक्कली जाँच १००० को नोटमा मात्र।',
+      );
+    });
+  });
+
+  test('shipped models.json: classifier file exists, all 7 notes, only Rs 1000 is checked', () {
+    final shipped = ModelsConfig.fromJsonString(
+      File('assets/models/models.json').readAsStringSync(),
+    );
+    final c = shipped.classifier!;
+    expect(File(c.file).existsSync(), isTrue, reason: c.file);
+    expect(c.task, 'classify');
+    expect(c.classes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
+    expect(shipped.checkedValues, [1000]);
+    expect(shipped.hasCheck(c.byName('thousand')!.denom!), isTrue);
+  });
+}
