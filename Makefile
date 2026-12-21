@@ -15,7 +15,7 @@ $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),,$(eval $(v) := $$(_shell_$(v)))))
 $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),$(eval export $(v)),$(eval unexport $(v))))
 SRCARG = $(if $(SRC),--src $(SRC),)
 
-.PHONY: scenes scenes-eval train-scene env denom-data denom-train denom-eval denom-export api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+.PHONY: scenes scenes-eval train-scene train-strong env denom-data denom-train denom-eval denom-export api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
 
 help:            ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(firstword $(MAKEFILE_LIST)) | sed 's/:.*##/\t/'
@@ -49,9 +49,11 @@ train-robust:    ## 5c ours: stronger phone-photo augmentation (own run folder .
 scenes:          ## 10 ours: phone-like scenes (BG_TRAIN=dir BG_TEST=dir) + cropped/scene mixed data.yaml
 	cd pipeline && $(PY) s10_scenes.py --denom $(DENOM) --bg-train $(BG_TRAIN) --bg-test $(BG_TEST)
 scenes-eval:     ## 10 ours: note accuracy on cropped vs phone-like test, paper-setup e100 and scene runs
-	cd pipeline && $(PY) s10_scenes.py --denom $(DENOM) --eval $(foreach s,front back,$(DENOM)_$(s)_yolov8n-seg$(ESUF) $(DENOM)_$(s)_yolov8n-seg$(ESUF)-scene)
+	cd pipeline && $(PY) s10_scenes.py --denom $(DENOM) --eval $(foreach s,front back,$(DENOM)_$(s)_yolov8n-seg$(ESUF) $(DENOM)_$(s)_yolov8n-seg$(ESUF)-scene $(DENOM)_$(s)_yolov8n-seg$(ESUF)-strong)
 train-scene:     ## 5d ours: train on cropped + phone-like scenes (own run folder ...-scene); use with EPOCHS=100
 	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --aug scene
+train-strong:    ## 5e ours: scenes + heavy colour/light/grey augmentation (run ...-strong); EPOCHS=100
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --aug strong
 robustness:      ## 9 ours: note accuracy under blur/dark/bright/noise/JPEG/tilt for every trained run
 	cd pipeline && $(PY) s09_robustness.py --denom $(DENOM)
 denom-data:      ## D1 ours: denomination dataset from the Roboflow export (DENOM_SRC=... to override)

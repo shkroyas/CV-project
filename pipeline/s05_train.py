@@ -56,9 +56,12 @@ PAPER_AUG = dict(  # the paper's augmentations; mild colour jitter only (colour 
     hsv_h=0.005, hsv_s=0.3, hsv_v=0.3)
 # Ours: closer to handheld phone photos (light, tilt, blur, noise, JPEG). Hue stays small on purpose.
 ROBUST_AUG = dict(PAPER_AUG, translate=0.15, shear=5.0, perspective=0.001, degrees=10.0, hsv_s=0.5, hsv_v=0.6)
+# Ours, phone test 8: a genuine note under a phone camera was read as fake. Heavier colour/light changes (and grey
+# images in robust_pixel_augs) so genuine/fake cannot be told apart by the dataset camera's colours.
+STRONG_AUG = dict(ROBUST_AUG, hsv_h=0.02, hsv_s=0.8, hsv_v=0.8)
 
 
-def robust_pixel_augs():
+def robust_pixel_augs(strong: bool = False):
     """Pixel-level Albumentations for the robust preset (None if albumentations is not installed)."""
     try:
         import albumentations as A
@@ -68,19 +71,20 @@ def robust_pixel_augs():
     # albumentations >= 2.0 argument names; defaults would be no-ops (JPEG quality 99-100) or far too strong (noise)
     return [A.MotionBlur(blur_limit=(3, 9), p=0.2), A.GaussianBlur(blur_limit=(3, 7), p=0.1),
             A.GaussNoise(std_range=(0.02, 0.08), p=0.2), A.ImageCompression(quality_range=(30, 90), p=0.3),
-            A.RandomBrightnessContrast(brightness_limit=0.3, contrast_limit=0.3, p=0.3), A.ToGray(p=0.05)]
+            A.RandomBrightnessContrast(brightness_limit=0.3, contrast_limit=0.3, p=0.3),
+            A.ToGray(p=0.25 if strong else 0.05)] + ([A.CLAHE(p=0.2), A.RandomGamma(p=0.3)] if strong else [])
 
 
 def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume, aug=""):
     from ultralytics import YOLO
     # scene = ours: cropped notes + phone-like scenes from s10_scenes.py, robust augmentation on top
-    data = WORK / denom / ("yolo_mix" if aug == "scene" else "yolo") / side / "data.yaml"
+    data = WORK / denom / ("yolo_mix" if aug in ("scene", "strong") else "yolo") / side / "data.yaml"
     if not data.exists():
         raise SystemExit(f"{data} missing — run {'s10_scenes.py' if aug == 'scene' else 's04_build_yolo.py'} first")
     name = run_name(denom, side, arch, imgsz, epochs, aug)
-    hyp = dict(ROBUST_AUG) if aug in ("robust", "scene") else dict(PAPER_AUG)
-    if aug in ("robust", "scene"):
-        extra = robust_pixel_augs()
+    hyp = dict(STRONG_AUG if aug == "strong" else ROBUST_AUG if aug in ("robust", "scene") else PAPER_AUG)
+    if aug in ("robust", "scene", "strong"):
+        extra = robust_pixel_augs(strong=aug == "strong")
         if extra:
             hyp["augmentations"] = extra
     last = RUNS / name / "weights" / "last.pt"
@@ -127,7 +131,7 @@ def main():
     ap.add_argument("--patience", type=int, default=0, help="0 = no early stop (paper ran fixed epochs)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--resume", action="store_true")
-    ap.add_argument("--aug", choices=["", "robust", "scene"], default="",
+    ap.add_argument("--aug", choices=["", "robust", "scene", "strong"], default="",
                     help="'' = paper's augmentation; robust = ours; scene = ours, + phone-like scenes (s10)")
     a = ap.parse_args()
     sides = ["front", "back"] if a.side == "both" else [a.side]

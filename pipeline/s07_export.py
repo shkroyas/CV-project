@@ -28,7 +28,7 @@ def main():
     ap.add_argument("--format", default="litert", choices=["litert", "tflite", "onnx"],
                     help="litert = what the Ultralytics Flutter plugin >=0.8 expects (needs ultralytics>=8.4.142); "
                          "tflite = older plugin versions")
-    ap.add_argument("--aug", default="", choices=["", "robust", "scene"], help="picks the run trained with this preset")
+    ap.add_argument("--aug", default="", choices=["", "robust", "scene", "strong"], help="picks the run trained with this preset")
     ap.add_argument("--int8", action="store_true", help="int8 TFLite (faster on older phones, small accuracy cost)")
     a = ap.parse_args()
 

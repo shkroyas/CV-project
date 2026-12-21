@@ -77,6 +77,13 @@ def main() -> None:
     assert kw["name"] == "rs1000_front_yolov8n-seg-e100-scene", kw["name"]
     assert kw["data"] == str(mix / "data.yaml"), kw["data"]
     assert kw["degrees"] >= 10, kw
+    # strong preset: scenes + heavy colour/light changes against the dataset camera's colours (phone test 8)
+    sys.argv = ["s05_train.py", "--denom", "rs1000", "--side", "front", "--epochs", "100", "--aug", "strong"]
+    s05_train.main()
+    kw = calls[-1]
+    assert kw["name"] == "rs1000_front_yolov8n-seg-e100-strong", kw["name"]
+    assert kw["data"] == str(mix / "data.yaml"), kw["data"]
+    assert kw["hsv_s"] >= 0.7 and kw["hsv_v"] >= 0.7 and kw["hsv_h"] >= 0.015, kw
     rn = common.run_name
     assert rn("rs1000", "back", "yolov8n-seg.pt") == "rs1000_back_yolov8n-seg"
     assert rn("rs1000", "back", "yolov8n-seg", 480) == "rs1000_back_yolov8n-seg-480"
