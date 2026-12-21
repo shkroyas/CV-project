@@ -252,7 +252,9 @@ void main() {
     final c = shipped.classifier!;
     expect(File(c.file).existsSync(), isTrue, reason: c.file);
     expect(c.task, 'classify');
-    expect(c.classes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
+    final notes = c.classes.where((n) => !n.none);
+    expect(notes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
+    expect(c.classes.where((n) => n.none).map((n) => n.name), ['none']); // v2: "no note" class
     expect(shipped.checkedValues, [1000]);
     expect(shipped.hasCheck(c.byName('thousand')!.denom!), isTrue);
   });
