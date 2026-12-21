@@ -16,6 +16,8 @@ CONFIG_PATH = Path(os.environ.get("NEPALINOTE_CONFIG", ROOT / "config" / "featur
 WORK = Path(os.environ.get("NEPALINOTE_WORK", ROOT / "work"))   # generated data (git-ignored)
 RUNS_NAME = "notecheck-runs"   # also the W&B project name (s05 opens the W&B run with it)
 RUNS = WORK / RUNS_NAME
+# Denomination classifier dataset (ours). Override on Colab to keep 17k small files on local disk, not Drive.
+DENOM_DATA = Path(os.environ.get("DENOM_DATA", WORK / "denom"))
 
 
 def run_name(denom: str, side: str, arch: str, imgsz: int = 640, epochs: int = 50, aug: str = "") -> str:
