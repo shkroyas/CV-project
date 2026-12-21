@@ -284,9 +284,17 @@ void main() {
     final c = shipped.classifier!;
     expect(File(c.file).existsSync(), isTrue, reason: c.file);
     expect(c.task, 'classify');
-    final notes = c.classes.where((n) => !n.none);
+    final notes = c.classes.where((n) => !n.none && !n.multiple);
     expect(notes.map((n) => n.value).toSet(), {5, 10, 20, 50, 100, 500, 1000});
     expect(c.classes.where((n) => n.none).map((n) => n.name), ['none']); // v2: "no note" class
+    expect(c.classes.where((n) => n.multiple).map((n) => n.name), ['multiple']); // v3
+    expect(
+      shipped.firstSide('rs1000'),
+      'back',
+    ); // back model is the reliable one (docs/phone_test.md)
+    for (final m in shipped.models) {
+      expect(File(m.file).existsSync(), isTrue, reason: m.file);
+    }
     expect(shipped.checkedValues, [1000]);
     expect(shipped.hasCheck(c.byName('thousand')!.denom!), isTrue);
   });
