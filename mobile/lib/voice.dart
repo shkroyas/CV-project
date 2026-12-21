@@ -1,0 +1,160 @@
+// Voice + haptic guidance so the app can be used without looking at the screen.
+// VoiceAnnouncer decides WHAT to say and WHEN (pure logic, unit-tested);
+// VoiceGuide does the speaking (flutter_tts) and the vibration (HapticFeedback).
+
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:flutter_tts/flutter_tts.dart';
+
+import 'verdict.dart';
+
+enum VoiceLang { en, ne }
+
+/// What the app says. Kept short so one phrase finishes before the next verdict.
+class Phrases {
+  static String verdict(VoiceLang lang, Verdict v, int found, int total) => switch ((lang, v)) {
+    (VoiceLang.en, Verdict.genuine) => 'Genuine. $found of $total features.',
+    (VoiceLang.en, Verdict.fake) => 'Warning. Fake note.',
+    (VoiceLang.en, Verdict.uncertain) => 'Hold steady.',
+    (VoiceLang.ne, Verdict.genuine) => 'असली नोट। $total मध्ये $found सुरक्षा चिन्ह।',
+    (VoiceLang.ne, Verdict.fake) => 'सावधान। नक्कली नोट।',
+    (VoiceLang.ne, Verdict.uncertain) => 'नोट स्थिर राख्नुहोस्।',
+  };
+
+  static String flip(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Still checking. Try flipping the note and switching side.',
+    VoiceLang.ne => 'अझै जाँच हुँदैछ। नोट पल्टाएर अर्को पाटो छान्नुहोस्।',
+  };
+
+  static String side(VoiceLang lang, String side) => switch ((lang, side)) {
+    (VoiceLang.ne, 'front') => 'अगाडिको पाटो।',
+    (VoiceLang.ne, 'back') => 'पछाडिको पाटो।',
+    (VoiceLang.ne, _) => side,
+    (_, _) => '${side[0].toUpperCase()}${side.substring(1)} side.',
+  };
+}
+
+/// Kind of announcement, so the caller can pick a matching vibration.
+enum Cue { genuine, fake, holdSteady, flip }
+
+/// Debounce rules (our own choice, not from the paper):
+/// - speak only when the smoothed verdict CHANGES and has stayed the same for [settle];
+/// - never start a new phrase within [minGap] of the last one;
+/// - while it stays "Hold steady", remind every [reminder], suggesting a flip.
+/// The verdict is already a 5-frame majority vote (VerdictSmoother); this adds a time-based guard on top.
+class VoiceAnnouncer {
+  final Duration settle;
+  final Duration minGap;
+  final Duration reminder;
+
+  Verdict? _spoken; // last verdict we announced
+  Verdict? _pending;
+  DateTime? _pendingSince;
+  DateTime? _lastSpoke;
+
+  VoiceAnnouncer({
+    this.settle = const Duration(milliseconds: 600),
+    this.minGap = const Duration(milliseconds: 2500),
+    this.reminder = const Duration(seconds: 8),
+  });
+
+  /// Feed every smoothed verdict; returns the cue to announce now, or null.
+  Cue? update(Verdict v, DateTime now) {
+    if (v != _pending) {
+      _pending = v;
+      _pendingSince = now;
+    }
+    final stable = now.difference(_pendingSince!) >= settle;
+    final gapOk = _lastSpoke == null || now.difference(_lastSpoke!) >= minGap;
+    if (!stable || !gapOk) return null;
+
+    if (v != _spoken) {
+      _spoken = v;
+      _lastSpoke = now;
+      return switch (v) {
+        Verdict.genuine => Cue.genuine,
+        Verdict.fake => Cue.fake,
+        Verdict.uncertain => Cue.holdSteady,
+      };
+    }
+    if (v == Verdict.uncertain && now.difference(_lastSpoke!) >= reminder) {
+      _lastSpoke = now;
+      return Cue.flip;
+    }
+    return null;
+  }
+
+  /// After a side/model switch: the next stable verdict is announced again.
+  void reset() {
+    _spoken = null;
+    _pending = null;
+    _pendingSince = null;
+  }
+
+  /// Something else was just said (e.g. "Back side"); keep the gap from it.
+  void markSpoken(DateTime now) => _lastSpoke = now;
+}
+
+/// Speaks and vibrates. Falls back to English if the phone has no Nepali voice.
+class VoiceGuide {
+  final FlutterTts _tts = FlutterTts();
+  VoiceLang lang = VoiceLang.en;
+  bool enabled = true;
+  bool nepaliAvailable = false;
+
+  Future<void> init() async {
+    try {
+      nepaliAvailable = (await _tts.isLanguageAvailable('ne-NP')) == true;
+      await _tts.setSpeechRate(0.5);
+      await _tts.awaitSpeakCompletion(false);
+      await _applyLang();
+    } catch (_) {
+      // No TTS engine: the app still works with haptics and the visual banner.
+    }
+  }
+
+  /// Returns false if Nepali was asked for but no Nepali voice is installed.
+  Future<bool> setLang(VoiceLang l) async {
+    if (l == VoiceLang.ne && !nepaliAvailable) return false;
+    lang = l;
+    await _applyLang();
+    return true;
+  }
+
+  Future<void> _applyLang() => _tts.setLanguage(lang == VoiceLang.ne ? 'ne-NP' : 'en-US');
+
+  Future<void> say(String text) async {
+    if (!enabled) return;
+    await _tts.stop(); // newest information wins; don't queue stale verdicts
+    await _tts.speak(text);
+  }
+
+  Future<void> cue(Cue c, {required int found, required int total}) async {
+    await _vibrate(c);
+    final text = switch (c) {
+      Cue.genuine => Phrases.verdict(lang, Verdict.genuine, found, total),
+      Cue.fake => Phrases.verdict(lang, Verdict.fake, found, total),
+      Cue.holdSteady => Phrases.verdict(lang, Verdict.uncertain, found, total),
+      Cue.flip => Phrases.flip(lang),
+    };
+    await say(text);
+  }
+
+  /// Distinct patterns so the verdict is clear even with sound off:
+  /// genuine = one medium tap, fake = three heavy taps, hold/flip = one light tick.
+  Future<void> _vibrate(Cue c) async {
+    switch (c) {
+      case Cue.genuine:
+        await HapticFeedback.mediumImpact();
+      case Cue.fake:
+        for (var i = 0; i < 3; i++) {
+          await HapticFeedback.heavyImpact();
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+        }
+      case Cue.holdSteady:
+      case Cue.flip:
+        await HapticFeedback.selectionClick();
+    }
+  }
+
+  Future<void> dispose() => _tts.stop();
+}
