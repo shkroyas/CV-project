@@ -59,4 +59,9 @@ void main() {
     expect(firstCommand(['hello']), isNull);
     expect(firstCommand([]), isNull);
   });
+
+  test('multiple notes phrase', () {
+    expect(Phrases.multiple(VoiceLang.en), 'Multiple notes. Show one note at a time.');
+    expect(Phrases.multiple(VoiceLang.ne), 'धेरै नोट। एक पटकमा एउटा नोट देखाउनुहोस्।');
+  });
 }

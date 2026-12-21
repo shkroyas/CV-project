@@ -50,6 +50,9 @@ class StartCheck extends FlowEvent {
   StartCheck(this.note, this.denom, this.side);
 }
 
+/// More than one note in view: say so instead of guessing one value.
+class MultipleNotes extends FlowEvent {}
+
 /// The note was taken away (classifier settled on "no note").
 class NoNote extends FlowEvent {}
 
@@ -82,6 +85,7 @@ class NoteFlow {
       return NoNote();
     }
     _named = settled;
+    if (note.multiple) return MultipleNotes();
     final denom = note.denom;
     if (denom != null && cfg.hasCheck(denom)) {
       mode = FlowMode.check;

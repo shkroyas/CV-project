@@ -47,6 +47,11 @@ class Phrases {
     };
   }
 
+  static String multiple(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Multiple notes. Show one note at a time.',
+    VoiceLang.ne => 'धेरै नोट। एक पटकमा एउटा नोट देखाउनुहोस्।',
+  };
+
   static String notUnderstood(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Sorry, say that again.',
     VoiceLang.ne => 'माफ गर्नुहोस्, फेरि भन्नुहोस्।',

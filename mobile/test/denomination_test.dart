@@ -49,6 +49,7 @@ final _json = jsonEncode({
       {'name': 'fivehundred', 'label': 'Rs 500', 'value': 500, 'denom': null},
       {'name': 'thousand', 'label': 'Rs 1000', 'value': 1000, 'denom': 'rs1000'},
       {'name': 'none', 'label': 'No note', 'value': 0, 'denom': null, 'none': true},
+      {'name': 'multiple', 'label': 'Multiple notes', 'value': -1, 'denom': null, 'multiple': true},
     ],
   },
 });
@@ -167,6 +168,20 @@ void main() {
       expect(events.whereType<NoNote>(), hasLength(1));
       expect(cfg.classifier!.byName('none')!.none, isTrue);
       expect(cfg.classifier!.byName('fifty')!.none, isFalse);
+    });
+
+    test('several notes in view: said once as "multiple notes", no check started', () {
+      final f = flow();
+      final events = <FlowEvent?>[];
+      show(f, 'multiple', events);
+      show(f, 'multiple', events, from: 1000);
+      expect(events.whereType<MultipleNotes>(), hasLength(1));
+      expect(events.whereType<StartCheck>(), isEmpty);
+      expect(f.mode, FlowMode.identify);
+      show(f, 'thousand', events, from: 2000); // then one Rs 1000 alone: check starts
+      expect(events.whereType<StartCheck>(), hasLength(1));
+      expect(cfg.classifier!.byName('multiple')!.multiple, isTrue);
+      expect(cfg.checkedValues, [1000]);
     });
 
     test('New note goes back to identify, and the same value is named again', () {

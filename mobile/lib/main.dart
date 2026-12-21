@@ -162,6 +162,10 @@ class _CheckScreenState extends State<CheckScreen> {
         HapticFeedback.mediumImpact();
         _voice.say(Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues));
         await _controller.switchModel(m.file, _taskOf(m));
+      case MultipleNotes():
+        setState(() => _note = cfg.classifier!.classes.firstWhere((c) => c.multiple));
+        HapticFeedback.selectionClick();
+        _voice.say(Phrases.multiple(_voice.lang));
       case NoNote():
         setState(() => _note = null); // banner back to "Show a note"; stays quiet
       case BackToIdentify():
@@ -427,7 +431,9 @@ class _CheckScreenState extends State<CheckScreen> {
     final note = _note;
     final checked = cfg.checkedValues.map((v) => 'Rs $v').join(', ');
     final title = note?.label ?? 'Show a note';
-    final sub = note == null ? '' : (checked.isEmpty ? '' : 'Fake check only for $checked');
+    final sub = note == null || note.multiple
+        ? (note == null ? '' : 'Show one note at a time')
+        : (checked.isEmpty ? '' : 'Fake check only for $checked');
     return Semantics(
       label: note == null ? 'Show a note to the camera.' : '$title. $sub',
       excludeSemantics: true,
