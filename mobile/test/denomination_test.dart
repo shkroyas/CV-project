@@ -173,14 +173,19 @@ void main() {
       final f = NoteFlow(ModelsConfig.fromJsonString(jsonEncode(j)));
       final events = <FlowEvent?>[];
       show(f, 'thousand', events);
-      expect(events.whereType<StartCheck>().single.side, 'back');
+      expect(f.requestCheck(at(1000))!.side, 'back');
     });
 
-    test('Rs 1000 switches to the front check', () {
+    test('Rs 1000 is only named; the check starts when asked (button or "check")', () {
       final f = flow();
       final events = <FlowEvent?>[];
       show(f, 'thousand', events);
-      final start = events.whereType<StartCheck>().single;
+      expect(events.whereType<StartCheck>(), isEmpty);
+      final named = events.whereType<NamedNote>().single;
+      expect(named.checkable, isTrue); // the app offers "Check"
+      expect(f.mode, FlowMode.identify);
+      expect(f.canCheck, isTrue);
+      final start = f.requestCheck(at(500))!;
       expect(start.denom, 'rs1000');
       expect(start.side, 'front');
       expect(f.mode, FlowMode.check);
@@ -188,9 +193,18 @@ void main() {
       expect(f.onClassified('fifty', 0.99, at(1000)), isNull);
     });
 
+    test('asking to check a note we cannot check does nothing', () {
+      final f = flow();
+      show(f, 'fifty', <FlowEvent?>[]);
+      expect(f.canCheck, isFalse);
+      expect(f.requestCheck(at(500)), isNull);
+      expect(f.mode, FlowMode.identify);
+    });
+
     test('after 10 s with no security feature in view it goes back to identify', () {
       final f = flow();
       show(f, 'thousand', <FlowEvent?>[]);
+      f.requestCheck(at(400));
       expect(f.onCheckFrame(2, at(1000)), isNull); // features seen
       expect(f.onCheckFrame(0, at(5000)), isNull);
       expect(f.onCheckFrame(0, at(10900)), isNull); // 9.9 s since last feature
@@ -220,8 +234,8 @@ void main() {
       expect(events.whereType<MultipleNotes>(), hasLength(1));
       expect(events.whereType<StartCheck>(), isEmpty);
       expect(f.mode, FlowMode.identify);
-      show(f, 'thousand', events, from: 2000); // then one Rs 1000 alone: check starts
-      expect(events.whereType<StartCheck>(), hasLength(1));
+      show(f, 'thousand', events, from: 2000); // then one Rs 1000 alone: named, checkable
+      expect(events.whereType<NamedNote>().single.checkable, isTrue);
       expect(cfg.classifier!.byName('multiple')!.multiple, isTrue);
       expect(cfg.checkedValues, [1000]);
     });

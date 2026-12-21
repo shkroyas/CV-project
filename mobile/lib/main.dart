@@ -149,10 +149,14 @@ class _CheckScreenState extends State<CheckScreen> {
   Future<void> _onFlow(FlowEvent ev) async {
     final cfg = _config!;
     switch (ev) {
-      case NamedNote(:final note):
+      case NamedNote(:final note, :final checkable):
         setState(() => _note = note);
         HapticFeedback.selectionClick();
-        _sayGated(Phrases.note(_voice.lang, note, checkable: false, checked: cfg.checkedValues));
+        _sayGated(
+          checkable
+              ? Phrases.offerCheck(_voice.lang, note)
+              : Phrases.note(_voice.lang, note, checkable: false, checked: cfg.checkedValues),
+        );
       case StartCheck(:final note, :final denom, :final side):
         final m = cfg.find(denom, side)!;
         setState(() {
@@ -182,6 +186,16 @@ class _CheckScreenState extends State<CheckScreen> {
       case BackToIdentify():
         await _toIdentify();
     }
+  }
+
+  /// "Check" button or voice command: the genuine/fake check only starts when asked.
+  Future<void> _startCheck() async {
+    final ev = _flow?.requestCheck(DateTime.now());
+    if (ev == null) {
+      _voice.say(Phrases.noSide(_voice.lang, _config!.checkedValues));
+      return;
+    }
+    await _onFlow(ev);
   }
 
   void _sayGated(String text) {
@@ -298,6 +312,8 @@ class _CheckScreenState extends State<CheckScreen> {
         if (_voice.lang != VoiceLang.en) await _toggleLang();
       case Command.voiceOff:
         if (_voice.enabled) _toggleVoice();
+      case Command.check:
+        await _startCheck();
       case Command.voiceOn:
         if (!_voice.enabled) _toggleVoice();
     }
@@ -509,10 +525,24 @@ class _CheckScreenState extends State<CheckScreen> {
                 style: const TextStyle(fontSize: 18),
                 semanticsLabel: _listening
                     ? 'Listening. Say a command.'
-                    : 'Voice command. Say new note, front, back, repeat, Nepali or English.',
+                    : 'Voice command. Say check, new note, front, back, repeat, Nepali or English.',
               ),
             ),
           ),
+          if (_flow != null && _identifying && _flow!.canCheck) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _startCheck,
+                icon: const Icon(Icons.verified_outlined),
+                label: Text(
+                  'Check',
+                  style: const TextStyle(fontSize: 18),
+                  semanticsLabel: 'Check if this ${_note?.label ?? 'note'} is genuine',
+                ),
+              ),
+            ),
+          ],
           if (_flow != null && !_identifying) ...[
             const SizedBox(width: 10),
             Expanded(

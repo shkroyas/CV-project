@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notecheck/commands.dart';
+import 'package:notecheck/models_config.dart';
 import 'package:notecheck/voice.dart';
 
 void main() {
@@ -15,6 +16,9 @@ void main() {
     expect(parseCommand('English'), Command.english);
     expect(parseCommand('voice off'), Command.voiceOff);
     expect(parseCommand('voice on'), Command.voiceOn);
+    expect(parseCommand('check'), Command.check);
+    expect(parseCommand('check the note'), Command.check);
+    expect(parseCommand('is it genuine'), Command.check);
   });
 
   test('Nepali commands (Devanagari, as Google returns them)', () {
@@ -29,6 +33,9 @@ void main() {
     expect(parseCommand('अङ्ग्रेजी'), Command.english);
     expect(parseCommand('आवाज बन्द'), Command.voiceOff);
     expect(parseCommand('आवाज खोल'), Command.voiceOn);
+    expect(parseCommand('जाँच'), Command.check);
+    expect(parseCommand('जाँच गर'), Command.check);
+    expect(parseCommand('असली हो'), Command.check);
   });
 
   test('unknown or empty speech is no command', () {
@@ -63,5 +70,11 @@ void main() {
   test('multiple notes phrase', () {
     expect(Phrases.multiple(VoiceLang.en), 'Multiple notes. Show one note at a time.');
     expect(Phrases.multiple(VoiceLang.ne), 'धेरै नोट। एक पटकमा एउटा नोट देखाउनुहोस्।');
+  });
+
+  test('Rs 1000 named: the app offers the check', () {
+    const n = NoteClass(name: 'thousand', label: 'Rs 1000', value: 1000, denom: 'rs1000');
+    expect(Phrases.offerCheck(VoiceLang.en, n), '1000 rupees. To check it, say check, or tap Check.');
+    expect(Phrases.offerCheck(VoiceLang.ne, n), '१००० रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।');
   });
 }

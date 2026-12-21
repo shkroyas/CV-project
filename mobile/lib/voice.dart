@@ -78,6 +78,12 @@ class Phrases {
     };
   }
 
+  /// A note we can check was named: tell how to start the check (it never starts by itself).
+  static String offerCheck(VoiceLang lang, NoteClass n) => switch (lang) {
+    VoiceLang.en => '${n.value} rupees. To check it, say check, or tap Check.',
+    VoiceLang.ne => '${devanagari(n.value)} रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।',
+  };
+
   static String showNote(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Show a note.',
     VoiceLang.ne => 'नोट देखाउनुहोस्।',

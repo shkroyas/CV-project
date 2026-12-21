@@ -96,6 +96,7 @@ class NoteFlow {
 
   FlowMode mode = FlowMode.identify;
   String? _named; // last value announced in identify mode
+  NoteClass? _checkNote; // named note that can be checked, until the next value
   DateTime? _lastFeature;
 
   NoteFlow(this.cfg, {this.idleReturn = const Duration(seconds: 10)})
@@ -109,6 +110,7 @@ class NoteFlow {
       // nothing confident for a while after a note was named: it was taken away
       if (_named != null && _tracker.unsureFrames >= cfg.classifier!.clearAfter) {
         _named = null;
+        _checkNote = null;
         return NoNote();
       }
       return null;
@@ -119,17 +121,30 @@ class NoteFlow {
     if (note.none) {
       if (_named == null) return null; // nothing was named yet: stay quiet
       _named = null; // the same note shown again is named again
+      _checkNote = null;
       return NoNote();
     }
     _named = settled;
-    if (note.multiple) return MultipleNotes();
-    final denom = note.denom;
-    if (denom != null && cfg.hasCheck(denom)) {
-      mode = FlowMode.check;
-      _lastFeature = now;
-      return StartCheck(note, denom, cfg.firstSide(denom));
+    if (note.multiple) {
+      _checkNote = null;
+      return MultipleNotes();
     }
-    return NamedNote(note, false);
+    final denom = note.denom;
+    final checkable = denom != null && cfg.hasCheck(denom);
+    _checkNote = checkable ? note : null; // the check only starts when asked (requestCheck)
+    return NamedNote(note, checkable);
+  }
+
+  /// True when the named note can be checked for fakes (the app shows a Check button).
+  bool get canCheck => mode == FlowMode.identify && _checkNote != null;
+
+  /// "Check" button or voice command: start the genuine/fake check of the named note (null if none).
+  StartCheck? requestCheck(DateTime now) {
+    final note = _checkNote;
+    if (!canCheck || note == null) return null;
+    mode = FlowMode.check;
+    _lastFeature = now;
+    return StartCheck(note, note.denom!, cfg.firstSide(note.denom!));
   }
 
   /// One frame of the Rs 1000 model: how many security-feature detections it had.
@@ -150,6 +165,7 @@ class NoteFlow {
   void newNote() {
     mode = FlowMode.identify;
     _named = null;
+    _checkNote = null;
     _lastFeature = null;
     _tracker.reset();
   }
