@@ -29,6 +29,21 @@ Cells: note accuracy (fake caught / genuine flagged fake / uncertain).
 
 This matches what we saw on the phone: on phone-like frames the verdict is close to chance.
 
+## After: trained on cropped notes + phone-like scenes (`make train-scene EPOCHS=100`)
+
+Same test sets as above (test scenes use test notes and backgrounds never seen in training).
+
+| run | cropped test | phone-like test |
+|---|---|---|
+| rs1000_front_yolov8n-seg-e100 (before) | 1.00 (1.00 / 0.00 / 0.00) | 0.37 (0.42 / 0.38 / 0.35) |
+| **rs1000_front_yolov8n-seg-e100-scene** | 0.95 (1.00 / 0.10 / 0.00) | **0.70** (0.85 / 0.45 / 0.00) |
+| rs1000_back_yolov8n-seg-e100 (before) | 1.00 (1.00 / 0.00 / 0.00) | 0.22 (0.32 / 0.18 / 0.67) |
+| **rs1000_back_yolov8n-seg-e100-scene** | 1.00 (1.00 / 0.00 / 0.00) | **0.87** (0.83 / 0.10 / 0.00) |
+
+Phone-like accuracy: front 0.37 → 0.70, back 0.22 → 0.87; no more "hold steady" on phone-like frames. The front
+still calls 45 % of genuine notes fake in phone-like scenes, so **check the back** for a verdict, or use both
+sides. The back model is the reliable one; this is also what `results_rs1000.md` found for the cropped notes.
+
 ## Protocol (do it the same way each time)
 
 Release build (`flutter build apk --release`), phone 20 cm above the note, indoor light, plain table.
