@@ -37,12 +37,12 @@ class Phrases {
     final v = lang == VoiceLang.ne ? devanagari(n.value) : '${n.value}';
     return switch ((lang, checkable)) {
       (VoiceLang.en, true) =>
-        side == 'front' ? '$v rupees. Checking front side.' : '$v rupees. Show the $side side.',
+        '${side == 'front' ? 'Checking the front.' : 'Show the $side side.'} '
+            'Lay the note sideways, long edge left to right, filling the frame.',
       (VoiceLang.en, false) => 'This is a $v rupee note.',
       (VoiceLang.ne, true) =>
-        side == 'front'
-            ? '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।'
-            : '$v रुपैयाँ। पछाडिको पाटो देखाउनुहोस्।',
+        '${side == 'front' ? 'अगाडिको पाटो जाँच्दै।' : 'पछाडिको पाटो देखाउनुहोस्।'} '
+            'नोट तेर्सो राखेर फ्रेम भर्नुहोस्।',
       (VoiceLang.ne, false) => 'यो $v रुपैयाँको नोट हो।',
     };
   }

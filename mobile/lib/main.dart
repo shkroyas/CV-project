@@ -509,11 +509,13 @@ class _CheckScreenState extends State<CheckScreen> {
   /// Identify mode: which note it is. Neutral colour: no genuine/fake verdict for these notes.
   Widget _noteBanner(ModelsConfig cfg) {
     final note = _note;
-    final checked = cfg.checkedValues.map((v) => 'Rs $v').join(', ');
     final title = note?.label ?? (_scanning ? 'Scanning…' : 'Tap Scan');
-    final sub = note == null || note.multiple
-        ? (note == null ? '' : 'Show one note at a time')
-        : (checked.isEmpty ? '' : 'Fake check only for $checked');
+    final canCheck = _flow?.canCheck ?? false;
+    final sub = note == null
+        ? ''
+        : note.multiple
+        ? 'Show one note at a time'
+        : (canCheck ? 'Tap Check to test it' : '');
     return Semantics(
       label: note == null ? 'Show a note to the camera.' : '$title. $sub',
       excludeSemantics: true,
@@ -562,7 +564,9 @@ class _CheckScreenState extends State<CheckScreen> {
               icon: Icon(_listening ? Icons.hearing : Icons.mic),
               label: Text(
                 _listening ? 'Listening…' : 'Voice',
-                style: const TextStyle(fontSize: 18),
+                style: const TextStyle(fontSize: 16),
+                maxLines: 1,
+                softWrap: false,
                 semanticsLabel: _listening ? 'Listening. Say a command.' : 'Voice command. Say scan, check, new note, front, back, repeat, Nepali or English.',
               ),
             ),
@@ -575,7 +579,9 @@ class _CheckScreenState extends State<CheckScreen> {
                 icon: Icon(_scanning ? Icons.hourglass_top : Icons.search),
                 label: Text(
                   _scanning ? 'Scanning' : 'Scan',
-                  style: const TextStyle(fontSize: 18),
+                  style: const TextStyle(fontSize: 16),
+                  maxLines: 1,
+                  softWrap: false,
                   semanticsLabel: _scanning ? 'Scanning for a note' : 'Scan for a note',
                 ),
               ),
@@ -589,7 +595,9 @@ class _CheckScreenState extends State<CheckScreen> {
                 icon: const Icon(Icons.verified_outlined),
                 label: Text(
                   'Check',
-                  style: const TextStyle(fontSize: 18),
+                  style: const TextStyle(fontSize: 16),
+                  maxLines: 1,
+                  softWrap: false,
                   semanticsLabel: 'Check if this ${_note?.label ?? 'note'} is genuine',
                 ),
               ),
@@ -676,7 +684,7 @@ class _NoteFrame extends StatelessWidget {
             const SizedBox(height: 8),
             const ExcludeSemantics(
               child: Text(
-                'Fit the note inside the frame, upright',
+                'Note sideways: long edge left to right, fill the frame',
                 style: TextStyle(color: Colors.white, shadows: [Shadow(blurRadius: 4)]),
               ),
             ),

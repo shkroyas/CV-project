@@ -364,11 +364,11 @@ void main() {
       );
       expect(
         Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000]),
-        '1000 rupees. Checking front side.',
+        'Checking the front. Lay the note sideways, long edge left to right, filling the frame.',
       );
       expect(
         Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000], side: 'back'),
-        '1000 rupees. Show the back side.',
+        'Show the back side. Lay the note sideways, long edge left to right, filling the frame.',
       );
       expect(Phrases.showNote(VoiceLang.en), 'Show a note.');
     });
@@ -376,11 +376,11 @@ void main() {
     test('Nepali uses Devanagari digits', () {
       expect(
         Phrases.note(VoiceLang.ne, thousand, checkable: true, checked: [1000]),
-        '१००० रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
+        'अगाडिको पाटो जाँच्दै। नोट तेर्सो राखेर फ्रेम भर्नुहोस्।',
       );
       expect(
         Phrases.note(VoiceLang.ne, thousand, checkable: true, checked: [1000], side: 'back'),
-        '१००० रुपैयाँ। पछाडिको पाटो देखाउनुहोस्।',
+        'पछाडिको पाटो देखाउनुहोस्। नोट तेर्सो राखेर फ्रेम भर्नुहोस्।',
       );
       expect(
         Phrases.note(VoiceLang.ne, five, checkable: false, checked: [1000]),
