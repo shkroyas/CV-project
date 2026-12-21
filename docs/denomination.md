@@ -97,3 +97,5 @@ the report is a phone test: show each note to the app (`flutter run --release`) 
 N tries per note. The classifier also has no "no note" class (see the app flow above).
 
 Phone model: `denom_cls.tflite`, LiteRT float32, 224 px, 6.2 MB.
+The exported phone file itself, checked with `yolo val` on the same test split in Colab: **top-1 0.999**,
+the same as the PyTorch model, so the conversion lost nothing. 2.3 ms per image on the Colab CPU (phone speed: measure in the app).
