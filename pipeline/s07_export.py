@@ -16,7 +16,7 @@ import json
 import shutil
 from pathlib import Path
 
-from common import MOBILE_MODELS as APP_MODELS, RUNS, WORK, class_names, features_for, load_config, model_id, run_name, write_json
+from common import MOBILE_MODELS as APP_MODELS, content_name, RUNS, WORK, class_names, features_for, load_config, model_id, run_name, write_json
 
 
 def main():
@@ -62,12 +62,14 @@ def main():
             out = Path(model.export(format="onnx", imgsz=a.imgsz, opset=12, simplify=True))
         mid = model_id(a.denom, side)
         ext = "onnx" if a.format == "onnx" else "tflite"
-        dst = APP_MODELS / f"{mid}.{ext}"
+        for old in APP_MODELS.glob(f"{mid}*.{ext}"):  # one model per side in the app
+            old.unlink()
+        dst = APP_MODELS / content_name(mid, out, ext)
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(out, dst)
         models[mid] = {
             "id": mid, "denom": a.denom, "label": cfg["denominations"][a.denom]["label"], "side": side,
-            "file": f"assets/models/{mid}.{ext}", "format": a.format, "imgsz": a.imgsz,
+            "file": f"assets/models/{dst.name}", "format": a.format, "imgsz": a.imgsz,
             "task": "segment" if "seg" in a.arch else "detect",
             "classes": class_names(a.denom, side, cfg), "features": features_for(a.denom, side, cfg),
             "source_run": run,

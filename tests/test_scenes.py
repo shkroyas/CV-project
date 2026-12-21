@@ -90,7 +90,19 @@ def check_cli() -> None:
     print("scenes CLI OK (train/val/test kept apart, mixed data.yaml)")
 
 
+def check_content_name() -> None:
+    """Phone models are named after their content: the app keeps its copy of a model by file name."""
+    import common
+    tmp = Path(tempfile.mkdtemp(prefix="notecheck_cn_"))
+    (tmp / "a").write_bytes(b"one")
+    (tmp / "b").write_bytes(b"two")
+    a, b = common.content_name("rs1000_front", tmp / "a", "tflite"), common.content_name("rs1000_front", tmp / "b", "tflite")
+    assert a.startswith("rs1000_front-") and a.endswith(".tflite") and len(a) == len("rs1000_front-12345678.tflite")
+    assert a != b and "content_name(" in (ROOT / "pipeline" / "s07_export.py").read_text()
+
+
 if __name__ == "__main__":
+    check_content_name()
     check_geometry()
     check_upside_down()
     print("scene geometry OK (labels follow the note, background visible, upside-down)")
