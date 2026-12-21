@@ -73,12 +73,13 @@ def robust_pixel_augs():
 
 def train(denom, side, arch, epochs, imgsz, batch, device, patience, resume, aug=""):
     from ultralytics import YOLO
-    data = WORK / denom / "yolo" / side / "data.yaml"
+    # scene = ours: cropped notes + phone-like scenes from s10_scenes.py, robust augmentation on top
+    data = WORK / denom / ("yolo_mix" if aug == "scene" else "yolo") / side / "data.yaml"
     if not data.exists():
-        raise SystemExit(f"{data} missing — run s04_build_yolo.py first")
+        raise SystemExit(f"{data} missing — run {'s10_scenes.py' if aug == 'scene' else 's04_build_yolo.py'} first")
     name = run_name(denom, side, arch, imgsz, epochs, aug)
-    hyp = dict(ROBUST_AUG) if aug == "robust" else dict(PAPER_AUG)
-    if aug == "robust":
+    hyp = dict(ROBUST_AUG) if aug in ("robust", "scene") else dict(PAPER_AUG)
+    if aug in ("robust", "scene"):
         extra = robust_pixel_augs()
         if extra:
             hyp["augmentations"] = extra
@@ -126,7 +127,8 @@ def main():
     ap.add_argument("--patience", type=int, default=0, help="0 = no early stop (paper ran fixed epochs)")
     ap.add_argument("--device", default=None)
     ap.add_argument("--resume", action="store_true")
-    ap.add_argument("--aug", choices=["", "robust"], default="", help="'' = paper's augmentation; robust = ours")
+    ap.add_argument("--aug", choices=["", "robust", "scene"], default="",
+                    help="'' = paper's augmentation; robust = ours; scene = ours, + phone-like scenes (s10)")
     a = ap.parse_args()
     sides = ["front", "back"] if a.side == "both" else [a.side]
     runs = [train(a.denom, s, a.arch, a.epochs, a.imgsz, a.batch, a.device, a.patience, a.resume, a.aug) for s in sides]

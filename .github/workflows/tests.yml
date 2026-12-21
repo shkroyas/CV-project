@@ -11,6 +11,7 @@ jobs:
       - run: python tests/test_make_env.py
       - run: python tests/test_train_paths.py
       - run: python tests/test_robustness.py
+      - run: python tests/test_scenes.py
       - run: python tests/test_denom.py
       - run: python tests/test_api.py
       - run: python tests/test_pipeline_synthetic.py

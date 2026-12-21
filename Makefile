@@ -15,7 +15,7 @@ $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),,$(eval $(v) := $$(_shell_$(v)))))
 $(foreach v,$(ENV_VARS),$(if $(strip $($(v))),$(eval export $(v)),$(eval unexport $(v))))
 SRCARG = $(if $(SRC),--src $(SRC),)
 
-.PHONY: env denom-data denom-train denom-eval denom-export api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
+.PHONY: scenes scenes-eval train-scene env denom-data denom-train denom-eval denom-export api-run api-docker train-robust robustness save-annotations restore-annotations help install prepare crop annotate-init propagate dataset data train baselines eval figures export export-int8 test app-get app-run app-apk
 
 help:            ## list targets
 	@grep -E '^[a-z0-9-]+:.*##' $(firstword $(MAKEFILE_LIST)) | sed 's/:.*##/\t/'
@@ -46,6 +46,12 @@ baselines:       ## 5b YOLOv5 (paper baseline) + YOLO11 comparison
 	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --arch yolov5nu.pt --epochs $(EPOCHS) && $(PY) s05_train.py --denom $(DENOM) --arch yolo11n-seg.pt --epochs $(EPOCHS)
 train-robust:    ## 5c ours: stronger phone-photo augmentation (own run folder ...-robust); use with EPOCHS=100
 	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --aug robust
+scenes:          ## 10 ours: phone-like scenes (BG_TRAIN=dir BG_TEST=dir) + cropped/scene mixed data.yaml
+	cd pipeline && $(PY) s10_scenes.py --denom $(DENOM) --bg-train $(BG_TRAIN) --bg-test $(BG_TEST)
+scenes-eval:     ## 10 ours: note accuracy on cropped vs phone-like test, paper-setup e100 and scene runs
+	cd pipeline && $(PY) s10_scenes.py --denom $(DENOM) --eval $(foreach s,front back,$(DENOM)_$(s)_yolov8n-seg$(ESUF) $(DENOM)_$(s)_yolov8n-seg$(ESUF)-scene)
+train-scene:     ## 5d ours: train on cropped + phone-like scenes (own run folder ...-scene); use with EPOCHS=100
+	cd pipeline && $(PY) s05_train.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --aug scene
 robustness:      ## 9 ours: note accuracy under blur/dark/bright/noise/JPEG/tilt for every trained run
 	cd pipeline && $(PY) s09_robustness.py --denom $(DENOM)
 denom-data:      ## D1 ours: denomination dataset from the Roboflow export (DENOM_SRC=... to override)
@@ -65,8 +71,8 @@ eval:            ## 6 metrics + note verdicts (+ chi-square if YOLOv5 baseline e
 	cd pipeline && $(PY) s06_evaluate.py --denom $(DENOM) --wandb $(if $(BASELINE),$(foreach s,front back,--compare $(DENOM)_$(s)_yolov8n-seg$(ESUF) $(DENOM)_$(s)_yolov5nu$(ESUF)),)
 figures:         ## result images for slides
 	cd pipeline && $(PY) s08_visualize.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
-export:          ## 7 LiteRT model -> mobile/assets/models + models.json
-	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS)
+export:          ## 7 LiteRT model -> mobile/assets/models + models.json (AUG=scene for the scene runs)
+	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) $(if $(AUG),--aug $(AUG),)
 export-int8:     ## 7b int8 TFLite (faster on older phones)
 	cd pipeline && $(PY) s07_export.py --denom $(DENOM) --imgsz $(IMGSZ) --epochs $(EPOCHS) --format tflite --int8
 
@@ -74,6 +80,7 @@ test:            ## pipeline tests (no GPU / internet needed)
 	$(PY) tests/test_make_env.py
 	$(PY) tests/test_train_paths.py
 	$(PY) tests/test_robustness.py
+	$(PY) tests/test_scenes.py
 	$(PY) tests/test_denom.py
 	$(PY) tests/test_api.py
 	$(PY) tests/test_pipeline_synthetic.py
