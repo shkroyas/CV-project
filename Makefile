@@ -50,8 +50,8 @@ robustness:      ## 9 ours: note accuracy under blur/dark/bright/noise/JPEG/tilt
 	cd pipeline && $(PY) s09_robustness.py --denom $(DENOM)
 denom-data:      ## D1 ours: denomination dataset from the Roboflow export (DENOM_SRC=... to override)
 	cd pipeline && $(PY) d01_denom_prepare.py
-denom-train:     ## D2 ours: train + evaluate the YOLO11n-cls denomination classifier
-	cd pipeline && $(PY) d02_denom_train.py
+denom-train:     ## D2 ours: train + evaluate the YOLO11n-cls denomination classifier (BATCH=256 on an L4)
+	cd pipeline && $(PY) d02_denom_train.py $(if $(BATCH),--batch $(BATCH),)
 denom-eval:      ## D2 ours: evaluate the denomination classifier only
 	cd pipeline && $(PY) d02_denom_train.py --eval-only
 api-run:         ## NoteCheck API on http://localhost:8000 (docs at /docs)

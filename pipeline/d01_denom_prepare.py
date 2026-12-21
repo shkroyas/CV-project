@@ -8,7 +8,7 @@ Class names come from the export's folders.
 Usage:
   python pipeline/d01_denom_prepare.py                       # --src defaults to ../money-detection-data/money-detection
   python pipeline/d01_denom_prepare.py --src /content/money-detection
-Output: $NEPALINOTE_WORK/denom/{train,val,test}/<class>/ and denom/manifest.json
+Output: $DENOM_DATA (default $NEPALINOTE_WORK/denom)/{train,val,test}/<class>/ and manifest.json
 """
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from common import ROOT, WORK, list_images, write_json
+from common import DENOM_DATA, ROOT, list_images, write_json
 
 SPLITS = {"train": "train", "valid": "val", "val": "val", "test": "test"}
 
@@ -43,7 +43,7 @@ def main():
                     help="max differing bits (of 256) to count as the same photo; 30 = burst frames of the same note "
                          "(checked by eye on money-detection; no cross-class match up to 30)")
     a = ap.parse_args()
-    src, out = Path(a.src), WORK / "denom"
+    src, out = Path(a.src), DENOM_DATA
     if not src.exists():
         raise SystemExit(f"{src} not found — download the Roboflow export (format 'folder') first")
 

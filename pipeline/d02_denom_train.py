@@ -1,6 +1,6 @@
 """Denomination step 2 (ours, not in the paper) — train and evaluate the note classifier.
 
-Trains YOLO11n-cls on $NEPALINOTE_WORK/denom (from d01_denom_prepare.py), then evaluates on the test split:
+Trains YOLO11n-cls on $DENOM_DATA (default $NEPALINOTE_WORK/denom, from d01_denom_prepare.py), then evaluates on the test split:
 top-1 accuracy, per-class accuracy, confusion matrix, and the phone-photo robustness test from s09.
 
 Usage:
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import cv2
 
-from common import RUNS, WORK, write_json
+from common import DENOM_DATA, RUNS, WORK, write_json
 from s05_train import start_wandb
 from s09_robustness import CORRUPTIONS, corrupt
 
@@ -31,7 +31,7 @@ def train(a):
     t0 = time.time()
     try:
         model = YOLO(a.arch)
-        model.train(data=str(WORK / "denom"), epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device,
+        model.train(data=str(DENOM_DATA), epochs=a.epochs, imgsz=a.imgsz, batch=a.batch, device=a.device,
                     project=str(RUNS), name=RUN, exist_ok=True, seed=42, patience=0, plots=True,
                     # phone photos: mild colour jitter (note colour is the main cue), more light/tilt variation
                     hsv_h=0.005, hsv_s=0.3, hsv_v=0.5, degrees=15.0, fliplr=0.5, erasing=0.2)
@@ -45,7 +45,7 @@ def evaluate(weights: Path) -> dict:
     from ultralytics import YOLO
     model = YOLO(str(weights))
     names = model.names
-    test = sorted((WORK / "denom" / "test").glob("*/*"))
+    test = sorted((DENOM_DATA / "test").glob("*/*"))
     res = {"weights": str(weights), "n_test": len(test), "per_corruption": {}}
     for kind in CORRUPTIONS:
         cm = Counter()
@@ -75,13 +75,13 @@ def main():
     ap.add_argument("--device", default=None)
     ap.add_argument("--eval-only", action="store_true")
     a = ap.parse_args()
-    if not (WORK / "denom" / "train").exists():
+    if not (DENOM_DATA / "train").exists():
         raise SystemExit("run d01_denom_prepare.py first")
     if not a.eval_only:
         train(a)
     res = evaluate(RUNS / RUN / "weights" / "best.pt")
     res.update({"arch": a.arch, "epochs": a.epochs, "imgsz": a.imgsz,
-                "dataset": json.loads((WORK / "denom" / "manifest.json").read_text())["counts"]})
+                "dataset": json.loads((DENOM_DATA / "manifest.json").read_text())["counts"]})
     reports = WORK / "reports"
     write_json(reports / "denom.json", res)
     lines = [f"Denomination classifier ({a.arch}, {a.imgsz} px, {a.epochs} epochs) — test top-1 **{res['top1']:.3f}** "

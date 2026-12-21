@@ -45,7 +45,14 @@ def main() -> None:
     got = {str(p.relative_to(ds)) for p in ds.rglob("*.jpg")}
     assert got == {"train/fifty/c.jpg", "train/ten/d.jpg", "val/ten/e.jpg", "test/fifty/b.jpg", "test/ten/f.jpg"}, got
     assert "removed from train: 2" in out.stdout, out.stdout
-    print("denom prep checks OK (valid->val, train copies of test images removed incl. flipped)")
+
+    # DENOM_DATA puts the dataset elsewhere (Colab: local disk, runs stay on Drive)
+    env2 = dict(env, DENOM_DATA=str(tmp / "local_denom"))
+    out = subprocess.run([sys.executable, str(ROOT / "pipeline" / "d01_denom_prepare.py"), "--src", str(src)],
+                         env=env2, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert (tmp / "local_denom" / "manifest.json").exists() and (tmp / "local_denom" / "test" / "ten" / "f.jpg").exists()
+    print("denom prep checks OK (valid->val, train copies of test images removed incl. flipped, DENOM_DATA)")
 
 
 if __name__ == "__main__":
