@@ -29,31 +29,103 @@ class NoteModel {
   });
 
   factory NoteModel.fromJson(Map<String, dynamic> j) => NoteModel(
-        id: j['id'] as String,
-        denom: j['denom'] as String,
-        label: (j['label'] as String?) ?? j['denom'] as String,
-        side: j['side'] as String,
-        file: j['file'] as String,
-        task: (j['task'] as String?) ?? 'segment',
-        imgsz: (j['imgsz'] as num?)?.toInt() ?? 640,
-        classes: List<String>.from(j['classes'] as List? ?? const []),
-        features: List<String>.from(j['features'] as List? ?? const []),
-      );
+    id: j['id'] as String,
+    denom: j['denom'] as String,
+    label: (j['label'] as String?) ?? j['denom'] as String,
+    side: j['side'] as String,
+    file: j['file'] as String,
+    task: (j['task'] as String?) ?? 'segment',
+    imgsz: (j['imgsz'] as num?)?.toInt() ?? 640,
+    classes: List<String>.from(j['classes'] as List? ?? const []),
+    features: List<String>.from(j['features'] as List? ?? const []),
+  );
+}
+
+/// One class of the note classifier (from pipeline/d03_denom_export.py).
+class NoteClass {
+  final String name; // model class, e.g. fivehundred
+  final String label; // e.g. Rs 500
+  final int value; // e.g. 500
+  final String? denom; // e.g. rs1000 when we can check this note for fakes, else null
+
+  const NoteClass({
+    required this.name,
+    required this.label,
+    required this.value,
+    required this.denom,
+  });
+
+  factory NoteClass.fromJson(Map<String, dynamic> j) => NoteClass(
+    name: j['name'] as String,
+    label: (j['label'] as String?) ?? j['name'] as String,
+    value: (j['value'] as num?)?.toInt() ?? 0,
+    denom: j['denom'] as String?,
+  );
+}
+
+/// The denomination classifier: which note is in front of the camera (ours, not in the paper).
+/// A value counts once one class with confidence >= [minConf] wins [votes] of the last [window] frames.
+class ClassifierModel {
+  final String file;
+  final String task; // classify
+  final int imgsz;
+  final double minConf;
+  final int window;
+  final int votes;
+  final List<NoteClass> classes;
+
+  const ClassifierModel({
+    required this.file,
+    required this.task,
+    required this.imgsz,
+    required this.minConf,
+    required this.window,
+    required this.votes,
+    required this.classes,
+  });
+
+  factory ClassifierModel.fromJson(Map<String, dynamic> j) => ClassifierModel(
+    file: j['file'] as String,
+    task: (j['task'] as String?) ?? 'classify',
+    imgsz: (j['imgsz'] as num?)?.toInt() ?? 224,
+    minConf: (j['min_conf'] as num?)?.toDouble() ?? 0.6,
+    window: (j['window'] as num?)?.toInt() ?? 5,
+    votes: (j['votes'] as num?)?.toInt() ?? 4,
+    classes: [for (final c in j['classes'] as List) NoteClass.fromJson(c as Map<String, dynamic>)],
+  );
+
+  NoteClass? byName(String name) {
+    for (final c in classes) {
+      if (c.name == name) return c;
+    }
+    return null;
+  }
 }
 
 class ModelsConfig {
   final Decision decision;
   final List<NoteModel> models;
+  final ClassifierModel?
+  classifier; // null: older models.json, the app starts straight in the check
 
-  const ModelsConfig(this.decision, this.models);
+  const ModelsConfig(this.decision, this.models, [this.classifier]);
 
   factory ModelsConfig.fromJsonString(String s) {
     final j = jsonDecode(s) as Map<String, dynamic>;
-    return ModelsConfig(
-      Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}),
-      [for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>)],
-    );
+    final c = j['classifier'] as Map<String, dynamic>?;
+    return ModelsConfig(Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}), [
+      for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>),
+    ], c == null ? null : ClassifierModel.fromJson(c));
   }
+
+  /// True when front/back models exist for this denomination, so the app can check it for fakes.
+  bool hasCheck(String denom) => models.any((m) => m.denom == denom);
+
+  /// Values of the notes that can be checked for fakes (e.g. [1000]), for the spoken hint.
+  List<int> get checkedValues => [
+    for (final c in classifier?.classes ?? const <NoteClass>[])
+      if (c.denom != null && hasCheck(c.denom!)) c.value,
+  ];
 
   /// Denominations in file order, as (denom, label) pairs, without duplicates.
   List<MapEntry<String, String>> get denominations {
@@ -66,7 +138,10 @@ class ModelsConfig {
 
   /// Sides available for a denomination, front first.
   List<String> sidesFor(String denom) {
-    final s = [for (final m in models) if (m.denom == denom) m.side];
+    final s = [
+      for (final m in models)
+        if (m.denom == denom) m.side,
+    ];
     s.sort((a, b) => a == b ? 0 : (a == 'front' ? -1 : (b == 'front' ? 1 : a.compareTo(b))));
     return s;
   }

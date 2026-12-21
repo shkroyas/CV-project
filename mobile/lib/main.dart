@@ -1,11 +1,14 @@
 // NoteCheck — one screen: live camera + on-device YOLO, verdict banner, speed line.
-// Spec: mobile/README.md. Everything model-related comes from assets/models/models.json.
+// Spec: mobile/README.md and docs/denomination.md. Everything model-related comes from assets/models/models.json.
+// Flow (ours): the note classifier names the note; Rs 1000 then switches to the front/back genuine/fake check.
 
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show HapticFeedback, rootBundle;
 import 'package:material_ui/material_ui.dart';
 import 'package:ultralytics_yolo/ultralytics_yolo.dart';
 
+import 'denomination.dart';
 import 'models_config.dart';
+import 'stream_parse.dart';
 import 'verdict.dart';
 import 'voice.dart';
 
@@ -40,6 +43,9 @@ class _CheckScreenState extends State<CheckScreen> {
   late NoteModel _model;
   late String _initialModelPath; // YOLOView keeps this; later changes go through switchModel
   late VerdictSmoother _smoother;
+  NoteFlow?
+  _flow; // null: models.json has no classifier, the app starts in the check (old behaviour)
+  NoteClass? _note; // value named by the classifier
   final _voice = VoiceGuide();
   final _announcer = VoiceAnnouncer();
 
@@ -73,16 +79,20 @@ class _CheckScreenState extends State<CheckScreen> {
         _denom = denom;
         _side = side;
         _model = cfg.find(denom, side)!;
-        _initialModelPath = _model.file;
         _smoother = VerdictSmoother(cfg.decision.smoothingFrames);
+        _flow = cfg.classifier == null ? null : NoteFlow(cfg);
+        _initialModelPath = cfg.classifier?.file ?? _model.file;
       });
     } catch (e) {
       setState(() => _loadError = 'Could not read models.json: $e');
     }
   }
 
-  YOLOTask _taskOf(NoteModel m) =>
-      YOLOTask.values.firstWhere((t) => t.name == m.task, orElse: () => YOLOTask.segment);
+  YOLOTask _task(String name) =>
+      YOLOTask.values.firstWhere((t) => t.name == name, orElse: () => YOLOTask.segment);
+  YOLOTask _taskOf(NoteModel m) => _task(m.task);
+
+  bool get _identifying => _flow?.mode == FlowMode.identify;
 
   Future<void> _select(String denom, String side) async {
     final cfg = _config!;
@@ -101,14 +111,71 @@ class _CheckScreenState extends State<CheckScreen> {
     await _controller.switchModel(m.file, _taskOf(m)); // camera keeps running
   }
 
-  void _onResult(List<YOLOResult> results) {
-    final cfg = _config;
-    if (cfg == null || !mounted) return;
-    final v = noteVerdict(
-      [for (final r in results) Detection(r.className, r.confidence)],
-      _model.features,
-      cfg.decision,
-    );
+  void _onStream(Map<String, dynamic> event) {
+    if (_config == null || !mounted) return;
+    final frame = parseStream(event);
+    if (frame.fps != null || frame.ms != null) {
+      _fps = frame.fps ?? _fps;
+      _ms = frame.ms ?? _ms;
+    }
+    final now = DateTime.now();
+    final flow = _flow;
+    if (flow != null && flow.mode == FlowMode.identify) {
+      final top = frame.top1;
+      final ev = flow.onClassified(top?.className, top?.confidence ?? 0, now);
+      setState(() {});
+      if (ev != null) _onFlow(ev);
+      return;
+    }
+    _onDetections(frame.detections);
+    final ev = flow?.onCheckFrame(frame.detections.length, now);
+    if (ev != null) _onFlow(ev);
+  }
+
+  Future<void> _onFlow(FlowEvent ev) async {
+    final cfg = _config!;
+    switch (ev) {
+      case NamedNote(:final note):
+        setState(() => _note = note);
+        HapticFeedback.selectionClick();
+        _voice.say(Phrases.note(_voice.lang, note, checkable: false, checked: cfg.checkedValues));
+      case StartCheck(:final note, :final denom, :final side):
+        final m = cfg.find(denom, side)!;
+        setState(() {
+          _note = note;
+          _denom = denom;
+          _side = side;
+          _model = m;
+          _smoother.reset();
+          _verdict = Verdict.uncertain;
+          _featuresFound = 0;
+        });
+        _announcer.reset();
+        _announcer.markSpoken(DateTime.now()); // the next verdict waits until this phrase is done
+        HapticFeedback.mediumImpact();
+        _voice.say(Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues));
+        await _controller.switchModel(m.file, _taskOf(m));
+      case BackToIdentify():
+        await _toIdentify();
+    }
+  }
+
+  /// "New note" button, or the Rs 1000 model saw nothing for a while.
+  Future<void> _toIdentify() async {
+    final cls = _config!.classifier!;
+    _flow!.newNote();
+    setState(() {
+      _note = null;
+      _verdict = Verdict.uncertain;
+      _featuresFound = 0;
+    });
+    _voice.say(Phrases.showNote(_voice.lang));
+    await _controller.switchModel(cls.file, _task(cls.task));
+  }
+
+  void _onDetections(List<Detection> detections) {
+    final cfg = _config!;
+    final v = noteVerdict(detections, _model.features, cfg.decision);
     final smoothed = _smoother.add(v.verdict);
     final found = _model.features.where(v.features.containsKey).length;
     setState(() {
@@ -143,14 +210,6 @@ class _CheckScreenState extends State<CheckScreen> {
     }
   }
 
-  void _onMetrics(YOLOPerformanceMetrics m) {
-    if (!mounted) return;
-    setState(() {
-      _fps = m.fps;
-      _ms = m.processingTimeMs;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     if (_loadError != null) {
@@ -169,15 +228,17 @@ class _CheckScreenState extends State<CheckScreen> {
             _topBar(cfg),
             Expanded(
               child: Semantics(
-                label:
-                    'Camera. Point the phone at the $_side of the note, about 20 centimetres away.',
+                label: _identifying
+                    ? 'Camera. Hold a note about 20 centimetres in front of the phone.'
+                    : 'Camera. Point the phone at the $_side of the note, about 20 centimetres away.',
                 child: YOLOView(
                   modelPath: _initialModelPath,
-                  task: _taskOf(_model),
+                  task: cfg.classifier == null ? _taskOf(_model) : _task(cfg.classifier!.task),
                   controller: _controller,
                   confidenceThreshold: cfg.decision.confThreshold,
-                  onResult: _onResult,
-                  onPerformanceMetrics: _onMetrics,
+                  // onStreamingData, not onResult: classify results never reach onResult (lib/stream_parse.dart)
+                  streamingConfig: const YOLOStreamingConfig(),
+                  onStreamingData: _onStream,
                   onModelError: (e, path, _) {
                     if (mounted) {
                       ScaffoldMessenger.of(context)
@@ -187,7 +248,8 @@ class _CheckScreenState extends State<CheckScreen> {
                 ),
               ),
             ),
-            _banner(),
+            _identifying ? _noteBanner(cfg) : _banner(),
+            if (_flow != null && !_identifying) _newNoteButton(),
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 6),
               child: ExcludeSemantics(
@@ -215,19 +277,28 @@ class _CheckScreenState extends State<CheckScreen> {
     padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
     child: Row(
       children: [
-        Semantics(
-          label: 'Note value',
-          child: DropdownButton<String>(
-            value: _denom,
-            items: [
-              for (final d in cfg.denominations)
-                DropdownMenuItem(value: d.key, child: Text(d.value)),
-            ],
-            onChanged: (d) {
-              if (d != null && d != _denom) _select(d, _side);
-            },
+        if (_flow != null)
+          Semantics(
+            label: 'Note value',
+            child: Text(
+              _note?.label ?? 'Identify note',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+            ),
+          )
+        else
+          Semantics(
+            label: 'Note value',
+            child: DropdownButton<String>(
+              value: _denom,
+              items: [
+                for (final d in cfg.denominations)
+                  DropdownMenuItem(value: d.key, child: Text(d.value)),
+              ],
+              onChanged: (d) {
+                if (d != null && d != _denom) _select(d, _side);
+              },
+            ),
           ),
-        ),
         const Spacer(),
         IconButton(
           tooltip: _voice.enabled ? 'Turn voice off' : 'Turn voice on',
@@ -244,23 +315,78 @@ class _CheckScreenState extends State<CheckScreen> {
             child: Text(_voice.lang == VoiceLang.en ? 'EN' : 'ने'),
           ),
         ),
-        SegmentedButton<String>(
-          segments: [
-            for (final s in cfg.sidesFor(_denom))
-              ButtonSegment(
-                value: s,
-                label: Text(
-                  s[0].toUpperCase() + s.substring(1),
-                  semanticsLabel: '${s[0].toUpperCase()}${s.substring(1)} side of the note',
+        if (!_identifying)
+          SegmentedButton<String>(
+            segments: [
+              for (final s in cfg.sidesFor(_denom))
+                ButtonSegment(
+                  value: s,
+                  label: Text(
+                    s[0].toUpperCase() + s.substring(1),
+                    semanticsLabel: '${s[0].toUpperCase()}${s.substring(1)} side of the note',
+                  ),
                 ),
-              ),
-          ],
-          selected: {_side},
-          onSelectionChanged: (s) {
-            if (s.first != _side) _select(_denom, s.first);
-          },
-        ),
+            ],
+            selected: {_side},
+            onSelectionChanged: (s) {
+              if (s.first != _side) _select(_denom, s.first);
+            },
+          ),
       ],
+    ),
+  );
+
+  /// Identify mode: which note it is. Neutral colour: no genuine/fake verdict for these notes.
+  Widget _noteBanner(ModelsConfig cfg) {
+    final note = _note;
+    final checked = cfg.checkedValues.map((v) => 'Rs $v').join(', ');
+    final title = note?.label ?? 'Show a note';
+    final sub = note == null ? '' : (checked.isEmpty ? '' : 'Fake check only for $checked');
+    return Semantics(
+      label: note == null ? 'Show a note to the camera.' : '$title. $sub',
+      excludeSemantics: true,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.blueGrey.shade700,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+            const Spacer(),
+            Flexible(
+              child: Text(
+                sub,
+                textAlign: TextAlign.right,
+                style: const TextStyle(fontSize: 14, color: Colors.white),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _newNoteButton() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+    child: SizedBox(
+      width: double.infinity,
+      height: 56,
+      child: FilledButton.icon(
+        onPressed: _toIdentify,
+        icon: const Icon(Icons.refresh),
+        label: const Text('New note', style: TextStyle(fontSize: 18)),
+      ),
     ),
   );
 
