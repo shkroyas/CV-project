@@ -5,6 +5,7 @@
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_tts/flutter_tts.dart';
 
+import 'models_config.dart';
 import 'verdict.dart';
 
 enum VoiceLang { en, ne }
@@ -24,6 +25,34 @@ class Phrases {
     VoiceLang.en => 'Still checking. Try flipping the note and switching side.',
     VoiceLang.ne => 'अझै जाँच हुँदैछ। नोट पल्टाएर अर्को पाटो छान्नुहोस्।',
   };
+
+  /// The note's value. Checkable notes also say that the check starts; the rest say which notes we can check.
+  static String note(
+    VoiceLang lang,
+    NoteClass n, {
+    required bool checkable,
+    required List<int> checked,
+  }) {
+    final v = lang == VoiceLang.ne ? devanagari(n.value) : '${n.value}';
+    final list = checked
+        .map((c) => lang == VoiceLang.ne ? devanagari(c) : '$c')
+        .join(lang == VoiceLang.ne ? ' र ' : ' and ');
+    return switch ((lang, checkable)) {
+      (VoiceLang.en, true) => '$v rupees. Checking front side.',
+      (VoiceLang.en, false) =>
+        checked.isEmpty ? '$v rupees.' : '$v rupees. Fake check only for $list rupee notes.',
+      (VoiceLang.ne, true) => '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
+      (VoiceLang.ne, false) =>
+        checked.isEmpty ? '$v रुपैयाँ।' : '$v रुपैयाँ। नक्कली जाँच $list को नोटमा मात्र।',
+    };
+  }
+
+  static String showNote(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Show a note.',
+    VoiceLang.ne => 'नोट देखाउनुहोस्।',
+  };
+
+  static String devanagari(int n) => '$n'.split('').map((d) => '०१२३४५६७८९'[int.parse(d)]).join();
 
   static String side(VoiceLang lang, String side) => switch ((lang, side)) {
     (VoiceLang.ne, 'front') => 'अगाडिको पाटो।',
