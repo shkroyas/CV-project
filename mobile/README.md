@@ -46,6 +46,17 @@ One screen only.
   Keyword matching in `lib/commands.dart` (no AI), tested in `test/commands_test.dart`.
 - Not Whisper: on-device Whisper tiny/base is weak at Nepali and adds 40–75 MB; the phone's recogniser adds ~0.
 
+## How the app behaves now (after phone tests on 21 Dec 2026, ours)
+- Starts idle and says "Say scan, or tap Scan, to find a note." Nothing is announced until asked.
+- **Scan** (button, "scan", "what is this note", "खोज", "यो कुन नोट हो"): one result per scan:
+  "This is a 50 rupee note." / "Multiple notes. Show one note at a time." / "No note." / "No note found." (8 s).
+  A weak but consistent answer (>= 10 frames at conf >= 0.35) is named at the timeout.
+- **Check** (button, "check", "जाँच") only for notes with front/back models (Rs 1000); starts on the side in
+  `models.json` `start_side` (back: the more reliable model, `docs/phone_test.md`), with a note outline.
+- FAKE must hold 3 s before it is said or shown, GENUINE 1 s; the banner shows only announced verdicts.
+- Note-name phrases at most every 3 s (latest wins, no repeats); speech rate 0.4.
+- Model files are named after their content (`denom_cls-<sha8>.tflite`): the plugin reuses its copy by file name.
+
 ## Speed budget ("almost real-time")
 Target **≥ 10 FPS (≤ 100 ms/frame)** on the slowest phone either of you will demo on, in `flutter run --release`
 (debug mode is several times slower — never measure speed in debug).

@@ -22,7 +22,7 @@ class Phrases {
   };
 
   static String flip(VoiceLang lang) => switch (lang) {
-    VoiceLang.en => 'Still checking. Try flipping the note and switching side.',
+    VoiceLang.en => 'Not sure yet. Turn the note over and switch side.',
     VoiceLang.ne => 'अझै जाँच हुँदैछ। नोट पल्टाएर अर्को पाटो छान्नुहोस्।',
   };
 
@@ -32,20 +32,30 @@ class Phrases {
     NoteClass n, {
     required bool checkable,
     required List<int> checked,
+    String side = 'front',
   }) {
     final v = lang == VoiceLang.ne ? devanagari(n.value) : '${n.value}';
-    final list = checked
-        .map((c) => lang == VoiceLang.ne ? devanagari(c) : '$c')
-        .join(lang == VoiceLang.ne ? ' र ' : ' and ');
     return switch ((lang, checkable)) {
-      (VoiceLang.en, true) => '$v rupees. Checking front side.',
-      (VoiceLang.en, false) =>
-        checked.isEmpty ? '$v rupees.' : '$v rupees. Fake check only for $list rupee notes.',
-      (VoiceLang.ne, true) => '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
-      (VoiceLang.ne, false) =>
-        checked.isEmpty ? '$v रुपैयाँ।' : '$v रुपैयाँ। नक्कली जाँच $list को नोटमा मात्र।',
+      (VoiceLang.en, true) =>
+        '${side == 'front' ? 'Checking the front.' : 'Show the $side side.'} '
+            'Lay the note sideways, long edge left to right, filling the frame.',
+      (VoiceLang.en, false) => 'This is a $v rupee note.',
+      (VoiceLang.ne, true) =>
+        '${side == 'front' ? 'अगाडिको पाटो जाँच्दै।' : 'पछाडिको पाटो देखाउनुहोस्।'} '
+            'नोट तेर्सो राखेर फ्रेम भर्नुहोस्।',
+      (VoiceLang.ne, false) => 'यो $v रुपैयाँको नोट हो।',
     };
   }
+
+  static String multiple(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Multiple notes. Show one note at a time.',
+    VoiceLang.ne => 'धेरै नोट। एक पटकमा एउटा नोट देखाउनुहोस्।',
+  };
+
+  static String noNote(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'No note.',
+    VoiceLang.ne => 'नोट छैन।',
+  };
 
   static String notUnderstood(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Sorry, say that again.',
@@ -63,6 +73,28 @@ class Phrases {
     };
   }
 
+  /// A note we can check was named: tell how to start the check (it never starts by itself).
+  static String offerCheck(VoiceLang lang, NoteClass n) => switch (lang) {
+    VoiceLang.en => 'This is a ${n.value} rupee note. To check it, say check, or tap Check.',
+    VoiceLang.ne =>
+      'यो ${devanagari(n.value)} रुपैयाँको नोट हो। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।',
+  };
+
+  static String askScan(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Say scan, or tap Scan, to find a note.',
+    VoiceLang.ne => 'नोट खोज्न "खोज" भन्नुहोस् वा Scan थिच्नुहोस्।',
+  };
+
+  static String scanning(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Scanning.',
+    VoiceLang.ne => 'खोज्दैछ।',
+  };
+
+  static String nothingFound(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'No note found.',
+    VoiceLang.ne => 'कुनै नोट भेटिएन।',
+  };
+
   static String showNote(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Show a note.',
     VoiceLang.ne => 'नोट देखाउनुहोस्।',
@@ -78,6 +110,50 @@ class Phrases {
   };
 }
 
+/// At most one note-name phrase per [gap] (phone test 2: the voice was "too responsive").
+/// A phrase offered inside the gap waits; when the gap is over only the LATEST waiting phrase is said,
+/// so quick changes (hand moving, note half in view) never queue up. A phrase is never said twice in a row.
+class PhraseGate {
+  final Duration gap;
+  String? _last;
+  String? _pending;
+  DateTime? _lastAt;
+
+  PhraseGate({this.gap = const Duration(milliseconds: 3000)});
+
+  /// Returns the phrase to say now, or null (then it waits for [tick]).
+  String? offer(String text, DateTime now) {
+    if (text == _last) {
+      _pending = null;
+      return null;
+    }
+    if (_lastAt == null || now.difference(_lastAt!) >= gap) return _say(text, now);
+    _pending = text;
+    return null;
+  }
+
+  /// Call on every frame; returns a waiting phrase once the gap is over.
+  String? tick(DateTime now) {
+    final p = _pending;
+    if (p == null || _lastAt == null || now.difference(_lastAt!) < gap) return null;
+    return _say(p, now);
+  }
+
+  /// Something else was said (verdict, side change): keep the gap from it, forget what was waiting.
+  void spokeElsewhere(DateTime now) {
+    _lastAt = now;
+    _pending = null;
+    _last = null;
+  }
+
+  String _say(String text, DateTime now) {
+    _last = text;
+    _lastAt = now;
+    _pending = null;
+    return text;
+  }
+}
+
 /// Kind of announcement, so the caller can pick a matching vibration.
 enum Cue { genuine, fake, holdSteady, flip }
 
@@ -88,6 +164,8 @@ enum Cue { genuine, fake, holdSteady, flip }
 /// The verdict is already a 5-frame majority vote (VerdictSmoother); this adds a time-based guard on top.
 class VoiceAnnouncer {
   final Duration settle;
+  final Duration
+  fakeSettle; // FAKE must hold this long (>= settle): a wrong "fake" is the worst error
   final Duration minGap;
   final Duration reminder;
 
@@ -98,9 +176,10 @@ class VoiceAnnouncer {
 
   VoiceAnnouncer({
     this.settle = const Duration(milliseconds: 600),
+    Duration? fakeSettle,
     this.minGap = const Duration(milliseconds: 2500),
     this.reminder = const Duration(seconds: 8),
-  });
+  }) : fakeSettle = fakeSettle ?? settle;
 
   /// Feed every smoothed verdict; returns the cue to announce now, or null.
   Cue? update(Verdict v, DateTime now) {
@@ -108,7 +187,7 @@ class VoiceAnnouncer {
       _pending = v;
       _pendingSince = now;
     }
-    final stable = now.difference(_pendingSince!) >= settle;
+    final stable = now.difference(_pendingSince!) >= (v == Verdict.fake ? fakeSettle : settle);
     final gapOk = _lastSpoke == null || now.difference(_lastSpoke!) >= minGap;
     if (!stable || !gapOk) return null;
 
@@ -140,6 +219,9 @@ class VoiceAnnouncer {
 }
 
 /// Speaks and vibrates. Falls back to English if the phone has no Nepali voice.
+/// Slower than the engine default: phone test 2 found 0.5 too fast to follow (ours).
+const speechRate = 0.4;
+
 class VoiceGuide {
   final FlutterTts _tts = FlutterTts();
   VoiceLang lang = VoiceLang.en;
@@ -149,7 +231,7 @@ class VoiceGuide {
   Future<void> init() async {
     try {
       nepaliAvailable = (await _tts.isLanguageAvailable('ne-NP')) == true;
-      await _tts.setSpeechRate(0.5);
+      await _tts.setSpeechRate(speechRate);
       await _tts.awaitSpeakCompletion(false);
       await _applyLang();
     } catch (_) {

@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'phone_rule.dart';
 import 'verdict.dart';
 
 class NoteModel {
@@ -47,12 +48,16 @@ class NoteClass {
   final String label; // e.g. Rs 500
   final int value; // e.g. 500
   final String? denom; // e.g. rs1000 when we can check this note for fakes, else null
+  final bool none; // the "no note in view" class
+  final bool multiple; // the "more than one note in view" class
 
   const NoteClass({
     required this.name,
     required this.label,
     required this.value,
     required this.denom,
+    this.none = false,
+    this.multiple = false,
   });
 
   factory NoteClass.fromJson(Map<String, dynamic> j) => NoteClass(
@@ -60,6 +65,8 @@ class NoteClass {
     label: (j['label'] as String?) ?? j['name'] as String,
     value: (j['value'] as num?)?.toInt() ?? 0,
     denom: j['denom'] as String?,
+    none: (j['none'] as bool?) ?? false,
+    multiple: (j['multiple'] as bool?) ?? false,
   );
 }
 
@@ -73,6 +80,11 @@ class ClassifierModel {
   final int window;
   final int votes;
   final List<NoteClass> classes;
+  // "no note" / "multiple" settle faster (phone test 2): [specialVotes] votes at conf >= [specialMinConf]
+  final double specialMinConf;
+  final int specialVotes;
+  // after this many frames without a confident class, a named note counts as taken away
+  final int clearAfter;
 
   const ClassifierModel({
     required this.file,
@@ -82,6 +94,9 @@ class ClassifierModel {
     required this.window,
     required this.votes,
     required this.classes,
+    this.specialMinConf = 0.45,
+    this.specialVotes = 3,
+    this.clearAfter = 12,
   });
 
   factory ClassifierModel.fromJson(Map<String, dynamic> j) => ClassifierModel(
@@ -92,6 +107,9 @@ class ClassifierModel {
     window: (j['window'] as num?)?.toInt() ?? 5,
     votes: (j['votes'] as num?)?.toInt() ?? 4,
     classes: [for (final c in j['classes'] as List) NoteClass.fromJson(c as Map<String, dynamic>)],
+    specialMinConf: (j['special_min_conf'] as num?)?.toDouble() ?? 0.45,
+    specialVotes: (j['special_votes'] as num?)?.toInt() ?? 3,
+    clearAfter: (j['clear_after'] as num?)?.toInt() ?? 12,
   );
 
   NoteClass? byName(String name) {
@@ -107,15 +125,34 @@ class ModelsConfig {
   final List<NoteModel> models;
   final ClassifierModel?
   classifier; // null: older models.json, the app starts straight in the check
+  final Map<String, String> startSide; // denom -> side the check starts on (default: first side)
+  final PhoneRule phoneRule; // app-only: FAKE needs strong evidence (lib/phone_rule.dart)
 
-  const ModelsConfig(this.decision, this.models, [this.classifier]);
+  const ModelsConfig(
+    this.decision,
+    this.models, [
+    this.classifier,
+    this.startSide = const {},
+    this.phoneRule = const PhoneRule(),
+  ]);
 
   factory ModelsConfig.fromJsonString(String s) {
     final j = jsonDecode(s) as Map<String, dynamic>;
     final c = j['classifier'] as Map<String, dynamic>?;
-    return ModelsConfig(Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}), [
-      for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>),
-    ], c == null ? null : ClassifierModel.fromJson(c));
+    return ModelsConfig(
+      Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}),
+      [for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>)],
+      c == null ? null : ClassifierModel.fromJson(c),
+      Map<String, String>.from((j['start_side'] as Map?) ?? const {}),
+      PhoneRule.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}),
+    );
+  }
+
+  /// Side the check starts on: start_side in models.json if that side exists, else the first side.
+  String firstSide(String denom) {
+    final sides = sidesFor(denom);
+    final s = startSide[denom];
+    return s != null && sides.contains(s) ? s : sides.first;
   }
 
   /// True when front/back models exist for this denomination, so the app can check it for fakes.

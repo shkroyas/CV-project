@@ -61,4 +61,25 @@ void main() {
     }
     expect(Phrases.verdict(VoiceLang.en, Verdict.genuine, 5, 6), 'Genuine. 5 of 6 features.');
   });
+
+  test('FAKE needs longer, steadier evidence than GENUINE (phone test 5: "fake" said too hastily)', () {
+    final a = VoiceAnnouncer(
+      settle: const Duration(milliseconds: 1000),
+      fakeSettle: const Duration(milliseconds: 3000),
+    );
+    expect(a.update(Verdict.fake, at(0)), isNull);
+    expect(a.update(Verdict.fake, at(1500)), isNull); // genuine would be said by now, fake not yet
+    expect(a.update(Verdict.fake, at(3100)), Cue.fake);
+
+    final b = VoiceAnnouncer(
+      settle: const Duration(milliseconds: 1000),
+      fakeSettle: const Duration(milliseconds: 3000),
+    );
+    b.update(Verdict.genuine, at(0));
+    expect(b.update(Verdict.genuine, at(1100)), Cue.genuine);
+    // a short burst of FAKE frames is never announced
+    expect(b.update(Verdict.fake, at(5000)), isNull);
+    expect(b.update(Verdict.fake, at(6500)), isNull);
+    expect(b.update(Verdict.genuine, at(7000)), isNull);
+  });
 }
