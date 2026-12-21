@@ -11,6 +11,7 @@ import 'commands.dart';
 
 import 'denomination.dart';
 import 'models_config.dart';
+import 'phone_rule.dart';
 import 'stream_parse.dart';
 import 'verdict.dart';
 import 'voice.dart';
@@ -254,7 +255,8 @@ class _CheckScreenState extends State<CheckScreen> {
   void _onDetections(List<Detection> detections) {
     final cfg = _config!;
     final v = noteVerdict(detections, _model.features, cfg.decision);
-    final smoothed = _smoother.add(v.verdict);
+    // app-only: weak FAKE evidence counts as "not sure" (phone test 7, lib/phone_rule.dart)
+    final smoothed = _smoother.add(phoneVerdict(v, cfg.phoneRule));
     final found = _model.features.where(v.features.containsKey).length;
     final cue = _announcer.update(smoothed, DateTime.now());
     setState(() {

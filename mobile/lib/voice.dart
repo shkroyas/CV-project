@@ -22,7 +22,7 @@ class Phrases {
   };
 
   static String flip(VoiceLang lang) => switch (lang) {
-    VoiceLang.en => 'Still checking. Try flipping the note and switching side.',
+    VoiceLang.en => 'Not sure yet. Turn the note over and switch side.',
     VoiceLang.ne => 'अझै जाँच हुँदैछ। नोट पल्टाएर अर्को पाटो छान्नुहोस्।',
   };
 

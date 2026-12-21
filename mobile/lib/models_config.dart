@@ -3,6 +3,7 @@
 
 import 'dart:convert';
 
+import 'phone_rule.dart';
 import 'verdict.dart';
 
 class NoteModel {
@@ -125,8 +126,15 @@ class ModelsConfig {
   final ClassifierModel?
   classifier; // null: older models.json, the app starts straight in the check
   final Map<String, String> startSide; // denom -> side the check starts on (default: first side)
+  final PhoneRule phoneRule; // app-only: FAKE needs strong evidence (lib/phone_rule.dart)
 
-  const ModelsConfig(this.decision, this.models, [this.classifier, this.startSide = const {}]);
+  const ModelsConfig(
+    this.decision,
+    this.models, [
+    this.classifier,
+    this.startSide = const {},
+    this.phoneRule = const PhoneRule(),
+  ]);
 
   factory ModelsConfig.fromJsonString(String s) {
     final j = jsonDecode(s) as Map<String, dynamic>;
@@ -136,6 +144,7 @@ class ModelsConfig {
       [for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>)],
       c == null ? null : ClassifierModel.fromJson(c),
       Map<String, String>.from((j['start_side'] as Map?) ?? const {}),
+      PhoneRule.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}),
     );
   }
 
