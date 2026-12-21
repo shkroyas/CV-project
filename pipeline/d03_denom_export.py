@@ -28,8 +28,9 @@ def classifier_entry(names: dict[int, str], cfg: dict, fmt: str, imgsz: int, run
     unknown = [n for n in names.values() if n not in dc["classes"]]
     if unknown:
         raise SystemExit(f"model classes {unknown} are not in config denomination_classifier.classes")
+    none = dc.get("none_class", "none")
     classes = [{"name": n, "label": dc["classes"][n]["label"], "value": dc["classes"][n]["value"],
-                "denom": checked.get(n)} for _, n in sorted(names.items())]
+                "denom": checked.get(n), "none": n == none} for _, n in sorted(names.items())]
     ext = "onnx" if fmt == "onnx" else "tflite"
     return {"id": MODEL_ID, "file": f"assets/models/{MODEL_ID}.{ext}", "format": fmt, "imgsz": imgsz,
             "task": "classify", "min_conf": dc["min_conf"], "window": dc["window"], "votes": dc["votes"],

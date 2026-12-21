@@ -35,8 +35,11 @@ def check_export_entry() -> None:
     assert e["task"] == "classify" and e["file"] == "assets/models/denom_cls.tflite" and e["imgsz"] == 224
     assert [c["name"] for c in e["classes"]] == list(names.values())
     by = {c["name"]: c for c in e["classes"]}
-    assert by["thousand"] == {"name": "thousand", "label": "Rs 1000", "value": 1000, "denom": "rs1000"}, by["thousand"]
-    assert by["five"]["denom"] is None and by["five"]["value"] == 5
+    assert by["thousand"] == {"name": "thousand", "label": "Rs 1000", "value": 1000, "denom": "rs1000",
+                              "none": False}, by["thousand"]
+    assert by["five"]["denom"] is None and by["five"]["value"] == 5 and by["five"]["none"] is False
+    e2 = classifier_entry({0: "fifty", 1: "none"}, cfg, fmt="litert", imgsz=224, run="x")
+    assert e2["classes"][1] == {"name": "none", "label": "No note", "value": 0, "denom": None, "none": True}
     assert 0 < e["min_conf"] < 1 and 0 < e["votes"] <= e["window"]
     try:
         classifier_entry({0: "thousand", 1: "two"}, cfg, fmt="litert", imgsz=224, run="x")
@@ -46,8 +49,33 @@ def check_export_entry() -> None:
     print("denom export entry OK")
 
 
+def check_subset_metrics() -> None:
+    """Phone-photo accuracy and none/note mix-ups, with a stand-in model."""
+    sys.path.insert(0, str(ROOT / "pipeline"))
+    from d02_denom_train import subset_metrics
+    from types import SimpleNamespace as NS
+    tmp = Path(tempfile.mkdtemp(prefix="notecheck_sub_"))
+    files = {"fifty/phone_a.jpg": 0, "fifty/phone_b.jpg": 1, "fifty/c.jpg": 0, "none/phone_n.jpg": 0, "none/neg_x.jpg": 1}
+    answer = {}
+    for rel, top in files.items():
+        f = tmp / rel
+        f.parent.mkdir(parents=True, exist_ok=True)
+        cv2.imwrite(str(f), np.full((8, 8, 3), len(answer), np.uint8))
+        answer[len(answer)] = top
+    class Stub:
+        names = {0: "fifty", 1: "none"}
+        def predict(self, img, verbose=False):
+            return [NS(probs=NS(top1=answer[int(img[0, 0, 0])]))]
+    m = subset_metrics(Stub(), sorted(tmp.rglob("*.jpg")))
+    assert m["phone_n"] == 3 and m["phone_top1"] == round(1 / 3, 4), m
+    assert m["phone_per_class"] == {"fifty": "1/2", "none": "0/1"}, m
+    assert m["none_read_as_note"] == "1/2" and m["note_read_as_none"] == "1/3", m
+    print("denom subset metrics OK")
+
+
 def main() -> None:
     check_export_entry()
+    check_subset_metrics()
     tmp = Path(tempfile.mkdtemp(prefix="notecheck_denom_"))
     src = tmp / "export"
     imgs = {}
@@ -75,7 +103,35 @@ def main() -> None:
                          env=env2, capture_output=True, text=True)
     assert out.returncode == 0, out.stderr
     assert (tmp / "local_denom" / "manifest.json").exists() and (tmp / "local_denom" / "test" / "ten" / "f.jpg").exists()
-    print("denom prep checks OK (valid->val, train copies of test images removed incl. flipped, DENOM_DATA)")
+
+    # --extra: own phone photos <class>/*.jpg (incl. "none"), split in shooting order 60/15/25 train/val/test;
+    # --negatives: generic non-note photos, all "none", train/val only. All stretched to 640x640 like the export.
+    extra = tmp / "phone"
+    for cls, n in (("fifty", 8), ("none", 4)):
+        (extra / cls).mkdir(parents=True)
+        for i in range(n):
+            cv2.imwrite(str(extra / cls / f"IMG_{i:03d}.jpg"), note(100 + i + (50 if cls == "none" else 0))[:, :90])
+    neg = tmp / "neg" / "n0001"
+    neg.mkdir(parents=True)
+    for i in range(5):
+        cv2.imwrite(str(neg / f"x{i}.JPEG"), note(200 + i))
+    env3 = dict(env, DENOM_DATA=str(tmp / "d3"))
+    out = subprocess.run([sys.executable, str(ROOT / "pipeline" / "d01_denom_prepare.py"), "--src", str(src),
+                          "--extra", str(extra), "--negatives", str(tmp / "neg")], env=env3, capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    d3 = tmp / "d3"
+    def names(split, cls):
+        return sorted(p.name for p in (d3 / split / cls).glob("*"))
+    assert names("train", "fifty") == ["c.jpg", "phone_IMG_000.jpg", "phone_IMG_001.jpg", "phone_IMG_002.jpg",
+                                       "phone_IMG_003.jpg"], names("train", "fifty")
+    assert names("val", "fifty") == ["phone_IMG_004.jpg"], names("val", "fifty")
+    assert names("test", "fifty") == ["b.jpg", "phone_IMG_005.jpg", "phone_IMG_006.jpg", "phone_IMG_007.jpg"]
+    none_all = names("train", "none") + names("val", "none") + names("test", "none")
+    assert sum(n.startswith("neg_") for n in none_all) == 5 and not any(n.startswith("neg_") for n in names("test", "none"))
+    assert sum(n.startswith("phone_") for n in none_all) == 4
+    assert cv2.imread(str(d3 / "train" / "fifty" / "phone_IMG_000.jpg")).shape[:2] == (640, 640)
+    print("denom prep checks OK (valid->val, train copies of test images removed incl. flipped, DENOM_DATA, "
+          "phone photos + negatives)")
 
 
 if __name__ == "__main__":
