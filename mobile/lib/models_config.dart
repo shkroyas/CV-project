@@ -113,15 +113,26 @@ class ModelsConfig {
   final List<NoteModel> models;
   final ClassifierModel?
   classifier; // null: older models.json, the app starts straight in the check
+  final Map<String, String> startSide; // denom -> side the check starts on (default: first side)
 
-  const ModelsConfig(this.decision, this.models, [this.classifier]);
+  const ModelsConfig(this.decision, this.models, [this.classifier, this.startSide = const {}]);
 
   factory ModelsConfig.fromJsonString(String s) {
     final j = jsonDecode(s) as Map<String, dynamic>;
     final c = j['classifier'] as Map<String, dynamic>?;
-    return ModelsConfig(Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}), [
-      for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>),
-    ], c == null ? null : ClassifierModel.fromJson(c));
+    return ModelsConfig(
+      Decision.fromJson((j['decision'] as Map<String, dynamic>?) ?? const {}),
+      [for (final m in j['models'] as List) NoteModel.fromJson(m as Map<String, dynamic>)],
+      c == null ? null : ClassifierModel.fromJson(c),
+      Map<String, String>.from((j['start_side'] as Map?) ?? const {}),
+    );
+  }
+
+  /// Side the check starts on: start_side in models.json if that side exists, else the first side.
+  String firstSide(String denom) {
+    final sides = sidesFor(denom);
+    final s = startSide[denom];
+    return s != null && sides.contains(s) ? s : sides.first;
   }
 
   /// True when front/back models exist for this denomination, so the app can check it for fakes.

@@ -134,6 +134,15 @@ void main() {
       expect(f.mode, FlowMode.identify);
     });
 
+    test('models.json can pick the side the check starts on (back = the more reliable model)', () {
+      final j = jsonDecode(_json) as Map<String, dynamic>;
+      j['start_side'] = {'rs1000': 'back'};
+      final f = NoteFlow(ModelsConfig.fromJsonString(jsonEncode(j)));
+      final events = <FlowEvent?>[];
+      show(f, 'thousand', events);
+      expect(events.whereType<StartCheck>().single.side, 'back');
+    });
+
     test('Rs 1000 switches to the front check', () {
       final f = flow();
       final events = <FlowEvent?>[];
@@ -245,6 +254,10 @@ void main() {
         Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000]),
         '1000 rupees. Checking front side.',
       );
+      expect(
+        Phrases.note(VoiceLang.en, thousand, checkable: true, checked: [1000], side: 'back'),
+        '1000 rupees. Show the back side.',
+      );
       expect(Phrases.showNote(VoiceLang.en), 'Show a note.');
     });
 
@@ -252,6 +265,10 @@ void main() {
       expect(
         Phrases.note(VoiceLang.ne, thousand, checkable: true, checked: [1000]),
         '१००० रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
+      );
+      expect(
+        Phrases.note(VoiceLang.ne, thousand, checkable: true, checked: [1000], side: 'back'),
+        '१००० रुपैयाँ। पछाडिको पाटो देखाउनुहोस्।',
       );
       expect(
         Phrases.note(VoiceLang.ne, five, checkable: false, checked: [1000]),

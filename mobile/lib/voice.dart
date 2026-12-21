@@ -32,16 +32,21 @@ class Phrases {
     NoteClass n, {
     required bool checkable,
     required List<int> checked,
+    String side = 'front',
   }) {
     final v = lang == VoiceLang.ne ? devanagari(n.value) : '${n.value}';
     final list = checked
         .map((c) => lang == VoiceLang.ne ? devanagari(c) : '$c')
         .join(lang == VoiceLang.ne ? ' र ' : ' and ');
     return switch ((lang, checkable)) {
-      (VoiceLang.en, true) => '$v rupees. Checking front side.',
+      (VoiceLang.en, true) =>
+        side == 'front' ? '$v rupees. Checking front side.' : '$v rupees. Show the $side side.',
       (VoiceLang.en, false) =>
         checked.isEmpty ? '$v rupees.' : '$v rupees. Fake check only for $list rupee notes.',
-      (VoiceLang.ne, true) => '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।',
+      (VoiceLang.ne, true) =>
+        side == 'front'
+            ? '$v रुपैयाँ। अगाडिको पाटो जाँच हुँदैछ।'
+            : '$v रुपैयाँ। पछाडिको पाटो देखाउनुहोस्।',
       (VoiceLang.ne, false) =>
         checked.isEmpty ? '$v रुपैयाँ।' : '$v रुपैयाँ। नक्कली जाँच $list को नोटमा मात्र।',
     };

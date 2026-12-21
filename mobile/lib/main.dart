@@ -160,7 +160,9 @@ class _CheckScreenState extends State<CheckScreen> {
         _announcer.reset();
         _announcer.markSpoken(DateTime.now()); // the next verdict waits until this phrase is done
         HapticFeedback.mediumImpact();
-        _voice.say(Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues));
+        _voice.say(
+          Phrases.note(_voice.lang, note, checkable: true, checked: cfg.checkedValues, side: side),
+        );
         await _controller.switchModel(m.file, _taskOf(m));
       case MultipleNotes():
         setState(() => _note = cfg.classifier!.classes.firstWhere((c) => c.multiple));

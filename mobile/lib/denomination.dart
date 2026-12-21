@@ -90,7 +90,7 @@ class NoteFlow {
     if (denom != null && cfg.hasCheck(denom)) {
       mode = FlowMode.check;
       _lastFeature = now;
-      return StartCheck(note, denom, cfg.sidesFor(denom).first);
+      return StartCheck(note, denom, cfg.firstSide(denom));
     }
     return NamedNote(note, false);
   }
