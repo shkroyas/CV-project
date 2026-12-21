@@ -17,6 +17,9 @@ void main() {
     expect(parseCommand('voice off'), Command.voiceOff);
     expect(parseCommand('voice on'), Command.voiceOn);
     expect(parseCommand('check'), Command.check);
+    expect(parseCommand('scan'), Command.scan);
+    expect(parseCommand('start scanning'), Command.scan);
+    expect(parseCommand('search'), Command.scan);
     expect(parseCommand('check the note'), Command.check);
     expect(parseCommand('is it genuine'), Command.check);
   });
@@ -34,6 +37,8 @@ void main() {
     expect(parseCommand('आवाज बन्द'), Command.voiceOff);
     expect(parseCommand('आवाज खोल'), Command.voiceOn);
     expect(parseCommand('जाँच'), Command.check);
+    expect(parseCommand('खोज'), Command.scan);
+    expect(parseCommand('सुरु गर'), Command.scan);
     expect(parseCommand('जाँच गर'), Command.check);
     expect(parseCommand('असली हो'), Command.check);
   });
@@ -76,5 +81,11 @@ void main() {
     const n = NoteClass(name: 'thousand', label: 'Rs 1000', value: 1000, denom: 'rs1000');
     expect(Phrases.offerCheck(VoiceLang.en, n), '1000 rupees. To check it, say check, or tap Check.');
     expect(Phrases.offerCheck(VoiceLang.ne, n), '१००० रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।');
+  });
+
+  test('scan phrases', () {
+    expect(Phrases.askScan(VoiceLang.en), 'Say scan, or tap Scan, to find a note.');
+    expect(Phrases.nothingFound(VoiceLang.en), 'No note found.');
+    expect(Phrases.nothingFound(VoiceLang.ne), 'कुनै नोट भेटिएन।');
   });
 }

@@ -60,7 +60,7 @@ class DenomTracker {
   }
 }
 
-enum FlowMode { identify, check }
+enum FlowMode { idle, identify, check }
 
 sealed class FlowEvent {}
 
@@ -85,6 +85,9 @@ class MultipleNotes extends FlowEvent {}
 /// The note was taken away (classifier settled on "no note").
 class NoNote extends FlowEvent {}
 
+/// A scan ran for [NoteFlow.scanTimeout] without finding anything.
+class NothingFound extends FlowEvent {}
+
 /// Back to the classifier (note taken away).
 class BackToIdentify extends FlowEvent {}
 
@@ -93,18 +96,48 @@ class NoteFlow {
   final ModelsConfig cfg;
   final DenomTracker _tracker;
   final Duration idleReturn;
+  // scan only when asked (phone test 4): idle until startScan, one result per scan
+  final bool scanOnRequest;
+  final Duration scanTimeout;
+  DateTime? _scanStart;
 
-  FlowMode mode = FlowMode.identify;
+  late FlowMode mode = scanOnRequest ? FlowMode.idle : FlowMode.identify;
   String? _named; // last value announced in identify mode
   NoteClass? _checkNote; // named note that can be checked, until the next value
   DateTime? _lastFeature;
 
-  NoteFlow(this.cfg, {this.idleReturn = const Duration(seconds: 10)})
-    : _tracker = DenomTracker.of(cfg.classifier!);
+  NoteFlow(
+    this.cfg, {
+    this.idleReturn = const Duration(seconds: 10),
+    this.scanOnRequest = false,
+    this.scanTimeout = const Duration(seconds: 8),
+  }) : _tracker = DenomTracker.of(cfg.classifier!);
 
   /// One classifier frame (top-1 name and confidence, or null for an empty frame).
   FlowEvent? onClassified(String? name, double conf, DateTime now) {
-    if (mode != FlowMode.identify) return null; // late frames from before the model switch
+    if (mode != FlowMode.identify) return null; // idle, or late frames from before the model switch
+    final ev = _classified(name, conf, now);
+    if (scanOnRequest) {
+      if (ev != null) {
+        mode = FlowMode.idle; // one result per scan
+      } else if (now.difference(_scanStart ?? now) > scanTimeout) {
+        mode = FlowMode.idle;
+        return NothingFound();
+      }
+    }
+    return ev;
+  }
+
+  /// Scan button / "scan" command: look for one note.
+  void startScan(DateTime now) {
+    mode = FlowMode.identify;
+    _scanStart = now;
+    _named = null;
+    _checkNote = null;
+    _tracker.reset();
+  }
+
+  FlowEvent? _classified(String? name, double conf, DateTime now) {
     final settled = _tracker.add(name, conf);
     if (settled == null) {
       // nothing confident for a while after a note was named: it was taken away
@@ -119,7 +152,7 @@ class NoteFlow {
     final note = cfg.classifier!.byName(settled);
     if (note == null) return null;
     if (note.none) {
-      if (_named == null) return null; // nothing was named yet: stay quiet
+      if (_named == null && !scanOnRequest) return null; // nothing was named yet: stay quiet
       _named = null; // the same note shown again is named again
       _checkNote = null;
       return NoNote();
@@ -136,7 +169,7 @@ class NoteFlow {
   }
 
   /// True when the named note can be checked for fakes (the app shows a Check button).
-  bool get canCheck => mode == FlowMode.identify && _checkNote != null;
+  bool get canCheck => mode != FlowMode.check && _checkNote != null;
 
   /// "Check" button or voice command: start the genuine/fake check of the named note (null if none).
   StartCheck? requestCheck(DateTime now) {
@@ -163,7 +196,7 @@ class NoteFlow {
 
   /// "New note" button, or after [BackToIdentify]: the next value is announced even if it is the same.
   void newNote() {
-    mode = FlowMode.identify;
+    mode = scanOnRequest ? FlowMode.idle : FlowMode.identify;
     _named = null;
     _checkNote = null;
     _lastFeature = null;

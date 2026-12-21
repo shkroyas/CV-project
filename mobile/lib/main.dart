@@ -92,9 +92,11 @@ class _CheckScreenState extends State<CheckScreen> {
         _side = side;
         _model = cfg.find(denom, side)!;
         _smoother = VerdictSmoother(cfg.decision.smoothingFrames);
-        _flow = cfg.classifier == null ? null : NoteFlow(cfg);
+        // scan only when asked: Scan button or 'scan' (phone test 4)
+        _flow = cfg.classifier == null ? null : NoteFlow(cfg, scanOnRequest: true);
         _initialModelPath = cfg.classifier?.file ?? _model.file;
       });
+      if (_flow != null) _voice.say(Phrases.askScan(_voice.lang));
     } catch (e) {
       setState(() => _loadError = 'Could not read models.json: $e');
     }
@@ -104,7 +106,8 @@ class _CheckScreenState extends State<CheckScreen> {
       YOLOTask.values.firstWhere((t) => t.name == name, orElse: () => YOLOTask.segment);
   YOLOTask _taskOf(NoteModel m) => _task(m.task);
 
-  bool get _identifying => _flow?.mode == FlowMode.identify;
+  bool get _identifying => _flow != null && _flow!.mode != FlowMode.check; // classifier loaded
+  bool get _scanning => _flow?.mode == FlowMode.identify;
 
   Future<void> _select(String denom, String side) async {
     final cfg = _config!;
@@ -183,6 +186,9 @@ class _CheckScreenState extends State<CheckScreen> {
       case NoNote():
         setState(() => _note = null); // banner back to "Show a note"
         _sayGated(Phrases.noNote(_voice.lang));
+      case NothingFound():
+        setState(() => _note = null);
+        _voice.say(Phrases.nothingFound(_voice.lang));
       case BackToIdentify():
         await _toIdentify();
     }
@@ -212,8 +218,24 @@ class _CheckScreenState extends State<CheckScreen> {
       _verdict = Verdict.uncertain;
       _featuresFound = 0;
     });
-    _voice.say(Phrases.showNote(_voice.lang));
+    _voice.say(Phrases.askScan(_voice.lang));
     await _controller.switchModel(cls.file, _task(cls.task));
+  }
+
+  /// Scan button or 'scan' command: look for one note now (leaves the check first if needed).
+  Future<void> _scan() async {
+    final flow = _flow;
+    if (flow == null) return;
+    if (flow.mode == FlowMode.check) {
+      final cls = _config!.classifier!;
+      flow.newNote();
+      await _controller.switchModel(cls.file, _task(cls.task));
+    }
+    flow.startScan(DateTime.now());
+    setState(() => _note = null);
+    _gate.spokeElsewhere(DateTime.now());
+    HapticFeedback.selectionClick();
+    _voice.say(Phrases.scanning(_voice.lang));
   }
 
   void _onDetections(List<Detection> detections) {
@@ -290,9 +312,9 @@ class _CheckScreenState extends State<CheckScreen> {
     switch (c) {
       case null:
         _voice.say(Phrases.notUnderstood(_voice.lang));
-      case Command.newNote:
+      case Command.newNote || Command.scan:
         if (_flow != null) {
-          await _toIdentify();
+          await _scan();
         } else {
           _voice.say(Phrases.showNote(_voice.lang));
         }
@@ -470,7 +492,7 @@ class _CheckScreenState extends State<CheckScreen> {
   Widget _noteBanner(ModelsConfig cfg) {
     final note = _note;
     final checked = cfg.checkedValues.map((v) => 'Rs $v').join(', ');
-    final title = note?.label ?? 'Show a note';
+    final title = note?.label ?? (_scanning ? 'Scanning…' : 'Tap Scan');
     final sub = note == null || note.multiple
         ? (note == null ? '' : 'Show one note at a time')
         : (checked.isEmpty ? '' : 'Fake check only for $checked');
@@ -521,14 +543,26 @@ class _CheckScreenState extends State<CheckScreen> {
               onPressed: _listen,
               icon: Icon(_listening ? Icons.hearing : Icons.mic),
               label: Text(
-                _listening ? 'Listening…' : 'Voice command',
+                _listening ? 'Listening…' : 'Voice',
                 style: const TextStyle(fontSize: 18),
-                semanticsLabel: _listening
-                    ? 'Listening. Say a command.'
-                    : 'Voice command. Say check, new note, front, back, repeat, Nepali or English.',
+                semanticsLabel: _listening ? 'Listening. Say a command.' : 'Voice command. Say scan, check, new note, front, back, repeat, Nepali or English.',
               ),
             ),
           ),
+          if (_flow != null && _identifying) ...[
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _scanning ? null : _scan,
+                icon: Icon(_scanning ? Icons.hourglass_top : Icons.search),
+                label: Text(
+                  _scanning ? 'Scanning' : 'Scan',
+                  style: const TextStyle(fontSize: 18),
+                  semanticsLabel: _scanning ? 'Scanning for a note' : 'Scan for a note',
+                ),
+              ),
+            ),
+          ],
           if (_flow != null && _identifying && _flow!.canCheck) ...[
             const SizedBox(width: 10),
             Expanded(

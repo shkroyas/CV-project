@@ -84,6 +84,21 @@ class Phrases {
     VoiceLang.ne => '${devanagari(n.value)} रुपैयाँ। जाँच्न "जाँच" भन्नुहोस् वा Check थिच्नुहोस्।',
   };
 
+  static String askScan(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Say scan, or tap Scan, to find a note.',
+    VoiceLang.ne => 'नोट खोज्न "खोज" भन्नुहोस् वा Scan थिच्नुहोस्।',
+  };
+
+  static String scanning(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'Scanning.',
+    VoiceLang.ne => 'खोज्दैछ।',
+  };
+
+  static String nothingFound(VoiceLang lang) => switch (lang) {
+    VoiceLang.en => 'No note found.',
+    VoiceLang.ne => 'कुनै नोट भेटिएन।',
+  };
+
   static String showNote(VoiceLang lang) => switch (lang) {
     VoiceLang.en => 'Show a note.',
     VoiceLang.ne => 'नोट देखाउनुहोस्।',

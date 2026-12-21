@@ -146,6 +146,58 @@ void main() {
     });
   });
 
+  group('scan only when asked (phone test 4)', () {
+    NoteFlow flow() => NoteFlow(cfg, scanOnRequest: true);
+    List<FlowEvent?> show(NoteFlow f, String name, {int from = 0, int n = 5}) =>
+        [for (var i = 0; i < n; i++) f.onClassified(name, 0.9, at(from + i * 70))];
+
+    test('starts idle: camera frames are ignored until Scan', () {
+      final f = flow();
+      expect(f.mode, FlowMode.idle);
+      expect(show(f, 'fifty').whereType<FlowEvent>(), isEmpty);
+    });
+
+    test('Scan names one note, then waits again', () {
+      final f = flow();
+      f.startScan(at(0));
+      expect(f.mode, FlowMode.identify);
+      expect(show(f, 'fifty', from: 100).whereType<NamedNote>(), hasLength(1));
+      expect(f.mode, FlowMode.idle);
+      expect(show(f, 'hundred', from: 1000).whereType<FlowEvent>(), isEmpty); // not asked again
+    });
+
+    test('Scan the same note twice names it twice', () {
+      final f = flow();
+      f.startScan(at(0));
+      show(f, 'fifty', from: 100);
+      f.startScan(at(2000));
+      expect(show(f, 'fifty', from: 2100).whereType<NamedNote>(), hasLength(1));
+    });
+
+    test('"no note" during a scan is said, and nothing found in time is said too', () {
+      final f = flow();
+      f.startScan(at(0));
+      expect(show(f, 'none', from: 100).whereType<NoNote>(), hasLength(1));
+      expect(f.mode, FlowMode.idle);
+      f.startScan(at(1000));
+      expect(f.onClassified('ten', 0.2, at(1000 + f.scanTimeout.inMilliseconds + 100)), isA<NothingFound>());
+      expect(f.mode, FlowMode.idle);
+    });
+
+    test('Rs 1000: Scan names it, Check starts the check from idle, the end of the check goes idle', () {
+      final f = flow();
+      f.startScan(at(0));
+      expect(show(f, 'thousand', from: 100).whereType<NamedNote>().single.checkable, isTrue);
+      expect(f.mode, FlowMode.idle);
+      expect(f.canCheck, isTrue);
+      expect(f.requestCheck(at(1000)), isA<StartCheck>());
+      expect(f.mode, FlowMode.check);
+      f.newNote();
+      expect(f.mode, FlowMode.idle);
+      expect(f.canCheck, isFalse);
+    });
+  });
+
   group('NoteFlow', () {
     NoteFlow flow() => NoteFlow(cfg);
 
